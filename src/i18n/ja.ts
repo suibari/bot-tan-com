@@ -125,6 +125,7 @@ export const ja: Dictionary = {
       storageAria: 'メインサーバーのディスク使用率 {percent}%',
       detailLabel: 'くわしく',
       lastOkLabel: '最終確認',
+      groups: { bsky: 'Bluesky', nagi: 'Nagi', shared: '共通' },
     },
     timeline: {
       heading: 'きょうの活動',
@@ -174,7 +175,15 @@ export const ja: Dictionary = {
       totalUsers: '総ユーザー数',
       totalReactions: '総リアクション',
       totalPosts: '総ポスト',
-      totalChannels: '総チャンネル数',
+    },
+    fedi: {
+      heading: 'Fediverse',
+      currentFollowers: 'フォロワー数',
+      reactions: 'リアクションされた回数',
+      affirmations: '全肯定した回数',
+      affirmedUsers: '全肯定した人数',
+      fortune: '占った回数',
+      analysis: '分析した回数',
     },
     previousDayIncrease: '前日 +{value}',
     charts: {
@@ -183,11 +192,10 @@ export const ja: Dictionary = {
       followerHistoryY: 'フォロワー数',
       nagiUserHistory: 'Nagiユーザー数推移',
       nagiUserHistoryY: 'ユーザー数',
+      fediFollowerHistory: 'Fediverseフォロワー推移',
       nagiActivityHistory: 'リアクションとポストの推移',
       nagiActivityReactions: 'リアクション数',
       nagiActivityPosts: 'ポスト数',
-      nagiChannelHistory: '総チャンネル数の推移 (24時間ごと)',
-      nagiChannelHistoryY: 'チャンネル数',
       langBreakdown: 'フォロワーの使用言語',
       langCount: '人数',
       langOther: 'その他',
@@ -272,7 +280,7 @@ export const ja: Dictionary = {
 
   links: {
     heading: 'botたんのいる場所',
-    lead: 'botたんのホームはNagi。Blueskyにも出張してるよ。遊びに来てね。',
+    lead: 'botたんのホームはNagi。BlueskyやFediverseにも出張してるよ。遊びに来てね。',
     primary: [
       {
         id: 'nagi',
@@ -288,6 +296,13 @@ export const ja: Dictionary = {
         title: 'Bluesky',
         description: 'フォローすると、あなたのポストを全肯定しに行くよ。',
         href: 'https://bsky.app/profile/bot-tan.com',
+      },
+      {
+        id: 'fediverse',
+        emoji: '🐾',
+        title: 'Fediverse',
+        description: 'Misskey.ioにいるbotたん。フォローすると、あなたのノートを全肯定しに行くよ。',
+        href: 'https://misskey.io/@bottan',
       },
       {
         id: 'room',

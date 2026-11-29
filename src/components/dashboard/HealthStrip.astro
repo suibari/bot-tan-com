@@ -202,6 +202,19 @@ const tiles = HEALTH_TILES.map((id) => ({ id, label: h.tiles[id] }));
     line-height: 1.5;
   }
 
+  .lamp__parts :global(.part__group) {
+    margin-top: 0.3rem;
+    padding-bottom: 0.1rem;
+    border-bottom: 1px dashed color-mix(in srgb, var(--color-ink) 18%, transparent);
+    font-family: var(--font-hand);
+    font-size: 0.75rem;
+    color: var(--color-ink);
+  }
+
+  .lamp__parts :global(.part__group:first-child) {
+    margin-top: 0;
+  }
+
   .lamp__parts :global(.part__state) {
     font-variant-numeric: tabular-nums;
   }

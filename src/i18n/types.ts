@@ -48,6 +48,7 @@ export interface CharacterCopy {
 export type LinkId =
   | 'nagi'
   | 'bluesky'
+  | 'fediverse'
   | 'room'
   | 'labeler'
   | 'discord'
@@ -140,6 +141,8 @@ export interface Dictionary {
       /** Toggle that reveals the per-probe breakdown. */
       detailLabel: string;
       lastOkLabel: string;
+      /** Sub-headings inside a tile's breakdown when it mixes networks. */
+      groups: Record<'bsky' | 'nagi' | 'shared', string>;
     };
     timeline: {
       heading: string;
@@ -183,7 +186,15 @@ export interface Dictionary {
       totalUsers: string;
       totalReactions: string;
       totalPosts: string;
-      totalChannels: string;
+    };
+    fedi: {
+      heading: string;
+      currentFollowers: string;
+      reactions: string;
+      affirmations: string;
+      affirmedUsers: string;
+      fortune: string;
+      analysis: string;
     };
     /** Previous calendar day's increase, shown under a current total. */
     previousDayIncrease: string;
@@ -193,11 +204,10 @@ export interface Dictionary {
       followerHistoryY: string;
       nagiUserHistory: string;
       nagiUserHistoryY: string;
+      fediFollowerHistory: string;
       nagiActivityHistory: string;
       nagiActivityReactions: string;
       nagiActivityPosts: string;
-      nagiChannelHistory: string;
-      nagiChannelHistoryY: string;
       langBreakdown: string;
       langCount: string;
       /** Bucket label for the long tail of minor languages. */

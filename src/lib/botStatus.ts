@@ -24,6 +24,13 @@ export interface DailyStats {
   /** ローカルLLM（Ollama）の呼び出し数。 */
   localRpd?: number;
   localRpdError?: number;
+  /** Fediverse (Misskey) fortunes and personality readings, kept apart from Bluesky's. */
+  fediFortune?: number;
+  fediAnalysis?: number;
+  fediAffirmation?: number;
+  uniqueFediAffirmationUserCount?: number;
+  /** Reactions on Bot-tan's Fediverse notes. */
+  fediReaction?: number;
   /** Start of the current counting window, used to derive per-minute rates. */
   lastInitializedDate?: string;
   /** `[languageCode, count]` pairs. */
@@ -51,15 +58,24 @@ export interface NagiStats {
   usersAddedYesterday?: number;
   totalReactions?: number;
   totalPosts?: number;
-  totalChannels?: number;
+}
+
+/** Fediverse followers, counted from the users Bot-tan serves. */
+export interface FediStats {
+  currentFollowers?: number;
+  followersAddedYesterday?: number;
 }
 
 export type HealthState = 'ok' | 'stale' | 'down' | 'unknown' | 'unconfigured';
 
 /** One probe inside a tile — e.g. the Bluesky half of "Jetstream". */
+/** Which network a probe belongs to, so mixed tiles can be split up. */
+export type HealthPartGroup = 'bsky' | 'nagi' | 'shared';
+
 export interface HealthPart {
   id?: string;
   name: string;
+  group?: HealthPartGroup;
   state: HealthState;
   lastOkAt?: string;
   lastError?: string;
@@ -96,6 +112,7 @@ export interface BotStatusPayload {
   totalStats?: TotalStats;
   bsky?: { currentFollowers?: number };
   nagi?: NagiStats;
+  fedi?: FediStats;
   repoWritePoints?: {
     hour?: { used?: number; limit?: number; windowSeconds?: number };
     day?: { used?: number; limit?: number; windowSeconds?: number };
@@ -278,6 +295,7 @@ export interface DailyMetricPoint {
   metrics?: {
     bsky?: Record<string, number>;
     nagi?: Record<string, number>;
+    fedi?: Record<string, number>;
     common?: Record<string, number>;
   };
 }
@@ -286,10 +304,10 @@ export interface HistoryPayload {
   daily: DailyMetricPoint[];
   /** Nagi user counts, reconstructed from profile creation dates. */
   nagiUsers: { date: string; count: number }[];
-  /** Nagi channel counts, reconstructed from channel creation dates. */
-  nagiChannels: { date: string; count: number }[];
   /** Hourly reaction and post counts for the last 168 hours. */
   nagiHourly: { hour: string; reactions: number; posts: number }[];
+  /** Fediverse follower counts, reconstructed from when each follower was registered. */
+  fediFollowers: { date: string; count: number }[];
 }
 
 /** Trend data for the sparklines and the two history charts. */
@@ -305,12 +323,12 @@ export async function fetchHistory(days = 90): Promise<HistoryPayload> {
     return {
       daily: Array.isArray(data.daily) ? data.daily : [],
       nagiUsers: Array.isArray(data.nagiUsers) ? data.nagiUsers : [],
-      nagiChannels: Array.isArray(data.nagiChannels) ? data.nagiChannels : [],
       nagiHourly: Array.isArray(data.nagiHourly) ? data.nagiHourly : [],
+      fediFollowers: Array.isArray(data.fediFollowers) ? data.fediFollowers : [],
     };
   } catch (error) {
     console.error('Failed to fetch history:', error);
-    return { daily: [], nagiUsers: [], nagiChannels: [], nagiHourly: [] };
+    return { daily: [], nagiUsers: [], nagiHourly: [], fediFollowers: [] };
   }
 }
 

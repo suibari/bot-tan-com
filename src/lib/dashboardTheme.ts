@@ -48,13 +48,15 @@ export const STATUS_EMOJI: Record<Status, string> = {
 };
 
 /**
- * One hue per network. These never share a chart with each other — Bluesky and
- * Nagi each get their own panel — so they only need contrast against paper
- * (4.24:1 and 4.19:1), not separation from one another.
+ * One hue per network. These never share a chart with each other — Bluesky,
+ * Nagi and the Fediverse each get their own panel — so they only need contrast
+ * against paper (4.24:1, 4.19:1 and 4.63:1), not separation from one another.
+ * The Fediverse green leans toward Misskey's, darkened until it reads on paper.
  */
 export const NETWORK_COLORS = {
   bsky: '#3b7ea1',
   nagi: '#4c6fe7',
+  fedi: '#5f7a1c',
 } as const;
 
 /**
