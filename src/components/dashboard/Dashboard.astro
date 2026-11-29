@@ -30,7 +30,8 @@ const d = t.dashboard;
  * Bluesky's counters come from the shared `totalStats` bucket, which is
  * effectively Bluesky-only — Nagi touches just `reply` and `conversation`, and
  * neither is shown here. Nagi's numbers are counted straight out of its own
- * schema, so the two columns never double-count each other.
+ * schema, and the Fediverse has its own `fedi*` counters, so the panels never
+ * double-count each other.
  */
 const bskyTiles = [
   { label: d.bsky.currentFollowers, id: 'bsky-followers', trend: false, note: true, size: 'lead' as const },
@@ -49,7 +50,16 @@ const nagiTiles = [
   { label: d.nagi.totalUsers, id: 'nagi-users', trend: false, note: true, size: 'lead' as const },
   { label: d.nagi.totalReactions, id: 'nagi-reactions', trend: false },
   { label: d.nagi.totalPosts, id: 'nagi-posts', trend: false },
-  { label: d.nagi.totalChannels, id: 'nagi-channels', trend: true },
+];
+
+/** Same shape as Bluesky's column: a follower total, then today's counts. */
+const fediTiles = [
+  { label: d.fedi.currentFollowers, id: 'fedi-followers', trend: false, note: true, size: 'lead' as const },
+  { label: d.fedi.reactions, id: 'fedi-reactions', trend: true },
+  { label: d.fedi.affirmations, id: 'fedi-affirmations', trend: true },
+  { label: d.fedi.affirmedUsers, id: 'fedi-affirmed-users', trend: true },
+  { label: d.fedi.fortune, id: 'fedi-fortune' },
+  { label: d.fedi.analysis, id: 'fedi-analysis' },
 ];
 
 /**
@@ -65,7 +75,9 @@ const runtimeStrings = {
     'bsky-likes': d.bsky.likes,
     'bsky-affirmations': d.bsky.affirmations,
     'bsky-affirmed-users': d.bsky.affirmedUsers,
-    'nagi-channels': d.nagi.totalChannels,
+    'fedi-reactions': d.fedi.reactions,
+    'fedi-affirmations': d.fedi.affirmations,
+    'fedi-affirmed-users': d.fedi.affirmedUsers,
     'ai-requests': d.common.aiRequests,
     'ai-requests-local': d.common.localAiRequests,
     'ai-error-rate': d.common.aiErrorRate,
@@ -158,6 +170,7 @@ const runtimeStrings = {
           />
         </NetworkPanel>
 
+        <div class="dash__stack">
         <NetworkPanel id="panel-nagi" title={d.nagi.heading} emoji="🌊" color={NETWORK_COLORS.nagi}>
           <div class="dash__tiles">
             {
@@ -184,6 +197,29 @@ const runtimeStrings = {
             interval={d.charts.hourlyInterval}
           />
         </NetworkPanel>
+
+        <NetworkPanel id="panel-fedi" title={d.fedi.heading} emoji="🐾" color={NETWORK_COLORS.fedi}>
+          <div class="dash__tiles">
+            {
+              fediTiles.map((tile) => (
+                <StatTile
+                  label={tile.label}
+                  id={tile.id}
+                  trend={tile.trend}
+                  note={tile.note}
+                  size={tile.size}
+                  color={NETWORK_COLORS.fedi}
+                />
+              ))
+            }
+          </div>
+          <ChartCard
+            title={d.charts.fediFollowerHistory}
+            canvasId="fedi-follower-chart"
+            interval={d.charts.dailyInterval}
+          />
+        </NetworkPanel>
+        </div>
       </div>
 
       <hr class="dash__rule" />
@@ -216,6 +252,8 @@ const runtimeStrings = {
     type BotStatusPayload,
     type BotStatusName,
     type ConnectionState,
+    type HealthPart,
+    type HealthPartGroup,
     type HealthSnapshot,
     type HealthState,
     type HealthTileId,
@@ -235,11 +273,10 @@ const runtimeStrings = {
       followerHistoryY: string;
       nagiUserHistory: string;
       nagiUserHistoryY: string;
+      fediFollowerHistory: string;
       nagiActivityHistory: string;
       nagiActivityReactions: string;
       nagiActivityPosts: string;
-      nagiChannelHistory: string;
-      nagiChannelHistoryY: string;
       langBreakdown: string;
       langCount: string;
       langOther: string;
@@ -271,6 +308,7 @@ const runtimeStrings = {
       storageAria: string;
       detailLabel: string;
       lastOkLabel: string;
+      groups: Record<'bsky' | 'nagi' | 'shared', string>;
     };
     timeline: {
       heading: string;
@@ -293,7 +331,7 @@ const runtimeStrings = {
     tokens: {
       status: Record<BotStatusName, string>;
       statusEmoji: Record<BotStatusName, string>;
-      network: { bsky: string; nagi: string };
+      network: { bsky: string; nagi: string; fedi: string };
       healthState: Record<HealthState, string>;
       eventEmoji: Record<string, string>;
     };
@@ -362,6 +400,7 @@ const runtimeStrings = {
 
     // ------------------------------------------------------------ health --
     const HEALTH_TILES: HealthTileId[] = ['jetstream', 'botServer', 'localLlm', 'webSearch', 'storage'];
+    const HEALTH_GROUP_ORDER: HealthPartGroup[] = ['shared', 'bsky', 'nagi'];
 
     const formatBytes = (bytes: number): string => {
       if (!Number.isFinite(bytes) || bytes < 0) return '---';
@@ -422,7 +461,28 @@ const runtimeStrings = {
         if (!parts) continue;
         parts.replaceChildren();
 
-        for (const part of tile?.parts ?? []) {
+        // Tiles that mix Bluesky and Nagi probes get a sub-heading per network,
+        // in a fixed order, so "AppView" never leaves the reader guessing whose.
+        const tileParts = tile?.parts ?? [];
+        const groupOf = (part: HealthPart) => part.group ?? 'shared';
+        const groupsInTile = HEALTH_GROUP_ORDER.filter((group) =>
+          tileParts.some((part) => groupOf(part) === group),
+        );
+        const showGroups = groupsInTile.length > 1;
+        const orderedParts = showGroups
+          ? groupsInTile.flatMap((group) => tileParts.filter((part) => groupOf(part) === group))
+          : tileParts;
+        let currentGroup: string | undefined;
+
+        for (const part of orderedParts) {
+          if (showGroups && groupOf(part) !== currentGroup) {
+            currentGroup = groupOf(part);
+            const heading = document.createElement('li');
+            heading.className = 'part__group';
+            heading.textContent = strings.health.groups[groupOf(part)];
+            parts.append(heading);
+          }
+
           const li = document.createElement('li');
 
           const name = document.createElement('span');
@@ -470,6 +530,7 @@ const runtimeStrings = {
     let chartLib: { Chart: ChartModule['Chart'] } | null = null;
     let followerChart: InstanceType<ChartModule['Chart']> | null = null;
     let nagiUserChart: InstanceType<ChartModule['Chart']> | null = null;
+    let fediFollowerChart: InstanceType<ChartModule['Chart']> | null = null;
     let nagiActivityChart: InstanceType<ChartModule['Chart']> | null = null;
     let langChart: InstanceType<ChartModule['Chart']> | null = null;
     // Status frames can arrive before the dashboard is scrolled into view, so
@@ -606,6 +667,19 @@ const runtimeStrings = {
         type: 'line',
         data: trendDataset(strings.charts.nagiUserHistoryY, points, strings.tokens.network.nagi),
         options: trendOptions(strings.charts.nagiUserHistoryY, strings.charts.followerHistoryX),
+      });
+    }
+
+    async function renderFediFollowerChart(points: { date: string; count: number }[]) {
+      const canvas = document.getElementById('fedi-follower-chart') as HTMLCanvasElement | null;
+      if (!canvas || points.length === 0) return;
+
+      const { Chart } = await loadCharts();
+      fediFollowerChart?.destroy();
+      fediFollowerChart = new Chart(canvas, {
+        type: 'line',
+        data: trendDataset(strings.charts.followerHistoryY, points, strings.tokens.network.fedi),
+        options: trendOptions(strings.charts.followerHistoryY, strings.charts.followerHistoryX),
       });
     }
 
@@ -863,11 +937,13 @@ const runtimeStrings = {
       svg.append(area, line, ...dots, ...hitTargets);
     };
 
-    const SPARK_SERIES: { id: string; group: 'bsky' | 'nagi' | 'common'; key: string; color: string }[] = [
+    const SPARK_SERIES: { id: string; group: 'bsky' | 'nagi' | 'fedi' | 'common'; key: string; color: string }[] = [
       { id: 'bsky-likes', group: 'bsky', key: 'likes', color: strings.tokens.network.bsky },
       { id: 'bsky-affirmations', group: 'bsky', key: 'affirmations', color: strings.tokens.network.bsky },
       { id: 'bsky-affirmed-users', group: 'bsky', key: 'affirmedUsers', color: strings.tokens.network.bsky },
-      { id: 'nagi-channels', group: 'nagi', key: 'totalChannels', color: strings.tokens.network.nagi },
+      { id: 'fedi-reactions', group: 'fedi', key: 'reactions', color: strings.tokens.network.fedi },
+      { id: 'fedi-affirmations', group: 'fedi', key: 'affirmations', color: strings.tokens.network.fedi },
+      { id: 'fedi-affirmed-users', group: 'fedi', key: 'affirmedUsers', color: strings.tokens.network.fedi },
       { id: 'ai-requests', group: 'common', key: 'aiRequests', color: 'var(--color-sky-deep)' },
       { id: 'ai-requests-local', group: 'common', key: 'localAiRequests', color: 'var(--color-sky-deep)' },
       { id: 'ai-error-rate', group: 'common', key: 'aiErrorRate', color: 'var(--color-sky-deep)' },
@@ -1243,6 +1319,11 @@ const runtimeStrings = {
         setText('bsky-dj', fmt(daily.dj));
         setText('bsky-anniversary', fmt(daily.anniversary));
         setText('bsky-answer', fmt(daily.answer));
+        setText('fedi-reactions', fmt(daily.fediReaction));
+        setText('fedi-affirmations', fmt(daily.fediAffirmation));
+        setText('fedi-affirmed-users', fmt(daily.uniqueFediAffirmationUserCount));
+        setText('fedi-fortune', fmt(daily.fediFortune));
+        setText('fedi-analysis', fmt(daily.fediAnalysis));
         setText('ai-requests', fmt(daily.rpd));
         setText('ai-requests-local', fmt(daily.localRpd));
 
@@ -1267,7 +1348,16 @@ const runtimeStrings = {
         );
         setText('nagi-reactions', fmt(nagi.totalReactions));
         setText('nagi-posts', fmt(nagi.totalPosts));
-        setText('nagi-channels', fmt(nagi.totalChannels));
+      }
+
+      // --- Fediverse ---
+      const fedi = data.fedi;
+      if (fedi) {
+        setText('fedi-followers', fmt(fedi.currentFollowers));
+        setText(
+          'fedi-followers-note',
+          template(strings.previousDayIncrease, { value: fmt(fedi.followersAddedYesterday) }),
+        );
       }
 
       // --- Shared PDS account write limits (Bluesky + Nagi + standard.site) ---
@@ -1476,6 +1566,7 @@ const runtimeStrings = {
       void renderFollowerChart(mergedFollowers);
       void renderNagiUserChart(history.nagiUsers);
       void renderNagiActivityChart(history.nagiHourly);
+      void renderFediFollowerChart(history.fediFollowers);
       renderSparklines(history);
     };
 
@@ -1627,6 +1718,17 @@ const runtimeStrings = {
     display: grid;
     gap: 1rem;
     grid-template-columns: 1fr;
+  }
+
+  /*
+   * Nagi and the Fediverse share the second column. Neither carries as much as
+   * Bluesky, so stacking them keeps the two columns close in height instead of
+   * leaving a third, mostly empty one.
+   */
+  .dash__stack {
+    display: grid;
+    gap: 1rem;
+    align-content: start;
   }
 
   @media (min-width: 900px) {

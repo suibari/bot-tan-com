@@ -128,6 +128,7 @@ export const en: Dictionary = {
       storageAria: 'Main server disk usage: {percent}%',
       detailLabel: 'Details',
       lastOkLabel: 'Last seen',
+      groups: { bsky: 'Bluesky', nagi: 'Nagi', shared: 'Shared' },
     },
     timeline: {
       heading: "Today's activity",
@@ -177,7 +178,15 @@ export const en: Dictionary = {
       totalUsers: 'Total users',
       totalReactions: 'Total reactions',
       totalPosts: 'Total posts',
-      totalChannels: 'Total channels',
+    },
+    fedi: {
+      heading: 'Fediverse',
+      currentFollowers: 'Followers',
+      reactions: 'Reactions received',
+      affirmations: 'Affirmations sent',
+      affirmedUsers: 'People affirmed',
+      fortune: 'Fortunes told',
+      analysis: 'Analyses run',
     },
     previousDayIncrease: 'Previous day +{value}',
     charts: {
@@ -186,11 +195,10 @@ export const en: Dictionary = {
       followerHistoryY: 'Followers',
       nagiUserHistory: 'Nagi users over time',
       nagiUserHistoryY: 'Users',
+      fediFollowerHistory: 'Fediverse followers over time',
       nagiActivityHistory: 'Reactions & Posts',
       nagiActivityReactions: 'Reactions',
       nagiActivityPosts: 'Posts',
-      nagiChannelHistory: 'Total channels over time',
-      nagiChannelHistoryY: 'Channels',
       langBreakdown: 'Follower languages',
       langCount: 'Followers',
       langOther: 'Other',
@@ -281,7 +289,7 @@ export const en: Dictionary = {
 
   links: {
     heading: 'Where to find Bot-tan',
-    lead: 'Nagi is home; Bluesky is where she visits. Drop by either.',
+    lead: 'Nagi is home; Bluesky and the Fediverse are where she visits. Drop by any of them.',
     primary: [
       {
         id: 'nagi',
@@ -297,6 +305,13 @@ export const en: Dictionary = {
         title: 'Bluesky',
         description: 'Follow her and she will come affirm your posts.',
         href: 'https://bsky.app/profile/bot-tan.com',
+      },
+      {
+        id: 'fediverse',
+        emoji: '🐾',
+        title: 'Fediverse',
+        description: 'Bot-tan on Misskey.io. Follow her and she will come affirm your notes.',
+        href: 'https://misskey.io/@bottan',
       },
       {
         id: 'room',

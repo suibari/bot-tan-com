@@ -128,6 +128,7 @@ export const sv: Dictionary = {
       storageAria: 'Diskanvändning på huvudservern: {percent}%',
       detailLabel: 'Detaljer',
       lastOkLabel: 'Senaste OK-signalen',
+      groups: { bsky: 'Bluesky', nagi: 'Nagi', shared: 'Gemensamt' },
     },
     timeline: {
       heading: "Idags aktivitet",
@@ -177,7 +178,15 @@ export const sv: Dictionary = {
       totalUsers: 'Totala användare',
       totalReactions: 'Totala reaktioner',
       totalPosts: 'Totala poster',
-      totalChannels: 'Totala kanaler',
+    },
+    fedi: {
+      heading: 'Fediverse',
+      currentFollowers: 'Följare',
+      reactions: 'Reaktioner mottagna',
+      affirmations: 'Stöttningar skickade',
+      affirmedUsers: 'Stöttade användare',
+      fortune: 'Fortunes sagda',
+      analysis: 'Analys körda',
     },
     previousDayIncrease: 'Förra dagen +{value}',
     charts: {
@@ -186,11 +195,10 @@ export const sv: Dictionary = {
       followerHistoryY: 'Följare',
       nagiUserHistory: 'Nagi användare över tid',
       nagiUserHistoryY: 'Användare',
+      fediFollowerHistory: 'Fediverse-följare över tid',
       nagiActivityHistory: 'Reaktioner & Poster',
       nagiActivityReactions: 'Reaktioner',
       nagiActivityPosts: 'Poster',
-      nagiChannelHistory: 'Totala kanaler över tid',
-      nagiChannelHistoryY: 'Kanaler',
       langBreakdown: 'Följares språk',
       langCount: 'Följare',
       langOther: 'Annat',
@@ -281,7 +289,7 @@ export const sv: Dictionary = {
 
   links: {
     heading: 'Vart kan vi hitta Bot-tan?',
-    lead: 'Nagi är hennes hem; Hon kommer på besök på Bluesky ibland. Välkommen till bägge ställerna!',
+    lead: 'Nagi är hennes hem; hon kommer på besök på Bluesky och i Fediverse ibland. Välkommen till alla ställena!',
     primary: [
       {
         id: 'nagi',
@@ -297,6 +305,13 @@ export const sv: Dictionary = {
         title: 'Bluesky',
         description: 'Följ henne - så lovar hon att skapa positivitet om dina poster.',
         href: 'https://bsky.app/profile/bot-tan.com',
+      },
+      {
+        id: 'fediverse',
+        emoji: '🐾',
+        title: 'Fediverse',
+        description: 'Bot-tan på Misskey.io. Följ henne - så kommer hon och peppar dina noter.',
+        href: 'https://misskey.io/@bottan',
       },
       {
         id: 'room',
