@@ -394,7 +394,7 @@ const runtimeStrings = {
     // ------------------------------------------------------------ health --
     // The tiles themselves live on the status page; the home page keeps a
     // one-line live summary next to the link, regrouped into the same seven
-    // tiles. Nagi PDS has no probe yet and stays out of the summary.
+    // tiles.
     const renderHealth = (health: HealthSnapshot | null | undefined) => {
       const el = $('health-summary');
       if (!el) return;

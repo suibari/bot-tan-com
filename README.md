@@ -80,8 +80,8 @@ bot の biorhythm server から WebSocket でリアルタイムに受け取り�
 - 色のしきい値、障害判定: `worker/src/aggregate.ts`
 - 保持期間: 生データ90日、時間別30日、日別は無期限（日付境界は JST）
 - 部品を増やすとき: `PARTS` に ID を足す（`src/i18n` の `parts` に名前が無いと型チェックで落ちる）。
-  Nagi PDS は bot-tan-core の `/health` に部品が無いため未監視。追加されたら `nagi-pds` の
-  `status` を `live` に変える
+  bot-tan-core の `/health` にまだ出ていない部品は `status` を `proposed` にしておき（未監視の扱い）、
+  出るようになったら `live` に変える。いまは Nagi PDS（`nagi-pds`）も含めて7タイルすべて監視中
 
 ### ローカルで動かす
 
