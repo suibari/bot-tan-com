@@ -17,6 +17,8 @@ interface ImportMetaEnv {
   readonly PUBLIC_NAGI_WEB_URL?: string;
   /** The public memory graph behind /memory. */
   readonly PUBLIC_MEMORY_GRAPH_API_URL?: string;
+  /** Status history recorded by the Cloudflare Worker in worker/ (GET /history). */
+  readonly PUBLIC_HEALTH_HISTORY_API_URL?: string;
 }
 
 interface ImportMeta {

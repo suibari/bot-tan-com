@@ -18,9 +18,15 @@ interface Props {
   /** Overrides the site-wide title/description for a subpage. */
   title?: string;
   description?: string;
+  /**
+   * Drops the sketchbook chrome (sky, doodles, header, footer). The status page
+   * uses it: it brings its own plain header and follows the OS light/dark
+   * setting, which the paper theme does not.
+   */
+  bare?: boolean;
 }
 
-const { lang, path = '/', standalone = false, title, description } = Astro.props;
+const { lang, path = '/', standalone = false, title, description, bare = false } = Astro.props;
 const t = useTranslations(lang);
 
 const pageTitle = title ?? t.meta.title;
@@ -67,7 +73,17 @@ const ogImage = new URL('/ogp.png', Astro.site).href;
     <meta property="og:locale" content={bcp47[lang].replace('-', '_')} />
     <meta name="twitter:card" content="summary_large_image" />
 
-    <meta name="theme-color" content="#fdf8ef" />
+    {
+      bare ? (
+        <>
+          <meta name="color-scheme" content="light dark" />
+          <meta name="theme-color" content="#eef3f8" media="(prefers-color-scheme: light)" />
+          <meta name="theme-color" content="#0f1722" media="(prefers-color-scheme: dark)" />
+        </>
+      ) : (
+        <meta name="theme-color" content="#fdf8ef" />
+      )
+    }
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -116,19 +132,19 @@ const ogImage = new URL('/ogp.png', Astro.site).href;
     </script>
   </head>
 
-  <body>
+  <body class:list={{ 'is-bare': bare }}>
     <a class="skip-link" href="#main">{t.nav.skipToContent}</a>
 
-    <SkyBackdrop />
-    <Doodles />
+    {!bare && <SkyBackdrop />}
+    {!bare && <Doodles />}
 
-    <Header lang={lang} />
+    {bare ? <slot name="header" /> : <Header lang={lang} />}
 
     <main id="main">
       <slot />
     </main>
 
-    <Footer lang={lang} />
+    {!bare && <Footer lang={lang} />}
 
     <script>
       /*

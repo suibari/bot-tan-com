@@ -1,0 +1,97 @@
+---
+/**
+ * The status page's own plain header. The sketchbook header is light-only and
+ * built around the home page's sections, so the status page gets a quieter
+ * bar: home, status, and the language switch.
+ */
+import { useTranslations, localizedPath, bcp47, LOCALES, langNames, type Lang } from '../../i18n';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+---
+
+<header class="sh">
+  <div class="sh__inner">
+    <a class="sh__logo" href={localizedPath(lang)}>bot-tan.com</a>
+    <nav class="sh__nav" aria-label={t.meta.title}>
+      <a href={localizedPath(lang)}>{t.status.navTop}</a>
+      <a href={localizedPath(lang, '/status/')} aria-current="page">{t.nav.status}</a>
+    </nav>
+    <ul class="sh__langs">
+      {
+        LOCALES.map((locale) => (
+          <li>
+            <a
+              href={localizedPath(locale, '/status/')}
+              hreflang={bcp47[locale]}
+              lang={bcp47[locale]}
+              aria-current={locale === lang ? 'true' : undefined}
+            >
+              {langNames[locale]}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</header>
+
+<style>
+  .sh {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: var(--sp-card);
+    border-bottom: 1px solid var(--sp-border);
+  }
+
+  .sh__inner {
+    max-width: 72rem;
+    margin: 0 auto;
+    padding: 0.6rem 1rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 1.25rem;
+  }
+
+  .sh__logo {
+    font-weight: 700;
+    font-size: 1.1rem;
+    color: var(--sp-ink);
+    text-decoration: none;
+  }
+
+  .sh__nav {
+    display: flex;
+    gap: 0.25rem;
+  }
+
+  .sh__nav a,
+  .sh__langs a {
+    padding: 0.15rem 0.7rem;
+    border-radius: 999px;
+    color: var(--sp-ink-soft);
+    text-decoration: none;
+  }
+
+  .sh__nav a[aria-current='page'],
+  .sh__langs a[aria-current='true'] {
+    color: var(--sp-accent);
+    font-weight: 700;
+    background: color-mix(in srgb, var(--sp-accent) 14%, transparent);
+  }
+
+  .sh__langs {
+    list-style: none;
+    margin: 0 0 0 auto;
+    padding: 0;
+    display: flex;
+    gap: 0.1rem;
+    font-size: 0.8rem;
+  }
+</style>

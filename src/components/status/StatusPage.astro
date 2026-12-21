@@ -1,0 +1,992 @@
+---
+/**
+ * The status page: what is running right now (live, over the existing
+ * WebSocket), the last 90 days and 24 hours (recorded every minute by the
+ * Cloudflare Worker in worker/), and the most recent incidents.
+ *
+ * Everything that can be known at build time is rendered here, so the page has
+ * its final shape before any data arrives; the script only fills it in.
+ */
+import { useTranslations, bcp47, localizedPath, BAR_LEVELS, STATUS_TILES, type Lang } from '../../i18n';
+import { PARTS, TILE_RULES } from '../../../worker/src/tiles';
+import { STATUS_PAGE_COLORS } from '../../lib/dashboardTheme';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+const s = t.status;
+
+const DAYS = 90;
+const SHORT_DAYS = 30;
+const HOURS = 24;
+
+const tiles = STATUS_TILES.map((id) => {
+  const rule = TILE_RULES[id];
+  return {
+    id,
+    ...s.tiles[id],
+    ruleText: rule.staleIsUp ? s.uptimeRules.staleIsUp : rule.unreachableAsDown ? s.uptimeRules.colocated : s.uptimeRules.standard,
+    monitored: PARTS.some((part) => part.tile === id && part.status === 'live'),
+  };
+});
+
+/** Both palettes as custom properties; the stylesheet picks one per colour scheme. */
+const paletteVars = Object.entries(STATUS_PAGE_COLORS)
+  .flatMap(([mode, colors]) =>
+    Object.entries(colors).map(([name, value]) => `--sp-${name}-${mode === 'light' ? 'l' : 'd'}: ${value};`),
+  )
+  .join(' ');
+
+const runtimeStrings = {
+  locale: bcp47[lang],
+  status: s,
+  days: DAYS,
+  shortDays: SHORT_DAYS,
+};
+---
+
+<style is:inline set:html={`body.is-bare { ${paletteVars} }`}></style>
+
+<div class="sp">
+  <div class="sp__inner">
+    <h1 class="sp__title">{s.heading}</h1>
+    <p class="sp__lead">{s.lead}</p>
+
+    <div class="sp__banner" id="sp-banner" data-state="unknown" role="status" aria-live="polite">
+      <span class="dot" aria-hidden="true"></span>
+      <strong id="sp-banner-text">{s.banner.unknown}</strong>
+      <span class="sp__updated" id="sp-updated"></span>
+    </div>
+
+    <ul class="sp__legend">
+      {
+        BAR_LEVELS.map((level) => (
+          <li>
+            <span class="swatch" data-level={level} aria-hidden="true" />
+            {s.legend[level]}
+          </li>
+        ))
+      }
+    </ul>
+
+    <p class="sp__notice" id="sp-notice">{s.loading}</p>
+
+    <div class="sp__tiles" id="sp-tiles" data-loaded="loading">
+      {
+        tiles.map((tile) => (
+          <article class="tile" id={`tile-${tile.id}`} data-state="unknown" aria-labelledby={`tile-${tile.id}-name`}>
+            <header class="tile__head">
+              <span class="dot" aria-hidden="true" />
+              <div class="tile__titles">
+                <h2 class="tile__name" id={`tile-${tile.id}-name`}>
+                  {tile.name}
+                </h2>
+                <p class="tile__role">{tile.role}</p>
+              </div>
+              <p class="tile__uptime">
+                <span class="wide" id={`tile-${tile.id}-u90`}>—%</span>
+                <span class="narrow" id={`tile-${tile.id}-u30`}>—%</span>
+              </p>
+            </header>
+
+            <p class="tile__now" id={`tile-${tile.id}-now`}>
+              {tile.monitored ? s.states.unknown : s.unmonitored}
+            </p>
+
+            <div class="bars-label" aria-hidden="true">
+              <span>
+                <span class="wide">{s.pastDays.replace('{days}', String(DAYS))}</span>
+                <span class="narrow">{s.pastDays.replace('{days}', String(SHORT_DAYS))}</span>
+              </span>
+              <span>{s.today}</span>
+            </div>
+            <div class="bars bars--days" id={`tile-${tile.id}-days`} role="group" aria-label={`${tile.name}: ${s.pastDays.replace('{days}', String(DAYS))}`}>
+              {Array.from({ length: DAYS }, () => <button type="button" class="bar" data-level="none" disabled />)}
+            </div>
+
+            <div class="bars-label" aria-hidden="true">
+              <span>{s.last24h}</span>
+              <span>{s.now}</span>
+            </div>
+            <div class="bars bars--hours" id={`tile-${tile.id}-hours`} role="group" aria-label={`${tile.name}: ${s.last24h}`}>
+              {Array.from({ length: HOURS }, () => <button type="button" class="bar" data-level="none" disabled />)}
+            </div>
+
+            <details class="tile__details">
+              <summary>{s.details}</summary>
+              <p class="tile__rule">{tile.monitored ? tile.ruleText : s.unmonitored}</p>
+              <ul class="parts" id={`tile-${tile.id}-parts`} />
+            </details>
+          </article>
+        ))
+      }
+    </div>
+
+    <section class="sp__incidents" aria-labelledby="sp-incidents-heading">
+      <h2 id="sp-incidents-heading">{s.incidents.heading}</h2>
+      <ul id="sp-incidents">
+        <li class="muted">{s.loading}</li>
+      </ul>
+    </section>
+
+    <p class="sp__back">
+      <a href={localizedPath(lang)}>{s.backToTop}</a>
+    </p>
+  </div>
+
+  <div class="tip" id="sp-tip" popover="manual" role="tooltip"></div>
+</div>
+
+<script is:inline type="application/json" id="status-strings" set:html={JSON.stringify(runtimeStrings)} />
+
+<script>
+  import {
+    connectBotStatus,
+    fetchHealthHistory,
+    liveTileStates,
+    type HealthHistory,
+    type HealthHistoryBar,
+    type HealthIncident,
+    type HealthSnapshot,
+    type HealthUptime,
+  } from '../../lib/botStatus';
+  import type { Dictionary } from '../../i18n';
+  import { PARTS, STATUS_TILES, type PartState, type StatusTileId } from '../../../worker/src/tiles';
+
+  interface RuntimeStrings {
+    locale: string;
+    status: Dictionary['status'];
+    days: number;
+    shortDays: number;
+  }
+
+  const stringsEl = document.getElementById('status-strings');
+  if (stringsEl?.textContent) start(JSON.parse(stringsEl.textContent) as RuntimeStrings);
+
+  function start(strings: RuntimeStrings) {
+    const s = strings.status;
+    const $ = (id: string) => document.getElementById(id);
+    const fill = (text: string, values: Record<string, string | number>) =>
+      text.replace(/\{(\w+)\}/g, (match, key: string) => (key in values ? String(values[key]) : match));
+
+    const percentFormat = new Intl.NumberFormat(strings.locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const dateFormat = new Intl.DateTimeFormat(strings.locale, { timeZone: 'Asia/Tokyo', year: 'numeric', month: 'short', day: 'numeric', weekday: 'short' });
+    const shortDate = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric' });
+    const hhmm = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit', hour12: false });
+    const stamp = new Intl.DateTimeFormat('sv-SE', {
+      timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false,
+    });
+
+    const jstDay = (iso: string) => shortDate.format(new Date(iso));
+    const md = (iso: string) => {
+      const [day, month] = jstDay(iso).split('/');
+      return `${month}/${day}`;
+    };
+
+    const formatPercent = (uptime: HealthUptime | undefined) =>
+      uptime && uptime.percent !== null ? `${percentFormat.format(uptime.percent)}%` : '—%';
+
+    // ------------------------------------------------------------ bars --
+    /** Text for a bar, used for both the tooltip and the accessible name. */
+    const breakdown = (bar: HealthHistoryBar): string[] => {
+      const [level, ok, stale, down, unreachable, unknown] = bar;
+      if (level === 'none' && unreachable === 0) return [s.tip.none];
+      const lines: string[] = [];
+      if (ok) lines.push(fill(s.tip.ok, { minutes: ok }));
+      if (stale) lines.push(fill(s.tip.stale, { minutes: stale }));
+      if (down) lines.push(fill(s.tip.down, { minutes: down }));
+      if (unreachable) lines.push(fill(s.tip.unreachable, { minutes: unreachable }));
+      if (unknown) lines.push(fill(s.tip.unknown, { minutes: unknown }));
+      return lines.length ? lines : [s.tip.none];
+    };
+
+    const renderBars = (container: HTMLElement, bars: HealthHistoryBar[], labels: string[]) => {
+      // Reuse the server-rendered buttons where there are enough of them.
+      const buttons = Array.from(container.querySelectorAll<HTMLButtonElement>('.bar'));
+      while (buttons.length < bars.length) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'bar';
+        container.append(button);
+        buttons.push(button);
+      }
+      buttons.slice(bars.length).forEach((button) => button.remove());
+      bars.forEach((bar, i) => {
+        const button = buttons[i]!;
+        const lines = breakdown(bar);
+        button.disabled = false;
+        button.dataset.level = bar[0];
+        button.dataset.title = labels[i] ?? '';
+        button.dataset.lines = lines.join('\n');
+        button.setAttribute('aria-label', `${labels[i] ?? ''}: ${s.legend[bar[0]]}. ${lines.join(', ')}`);
+      });
+    };
+
+    // -------------------------------------------------------- tooltip --
+    const tip = $('sp-tip') as HTMLElement | null;
+    const canPopover = !!tip && typeof tip.showPopover === 'function';
+    let tipOwner: HTMLElement | null = null;
+
+    const showTip = (button: HTMLElement) => {
+      if (!tip || !button.dataset.lines) return;
+      tipOwner = button;
+      const title = document.createElement('strong');
+      title.textContent = button.dataset.title ?? '';
+      const lines = button.dataset.lines.split('\n').map((line) => {
+        const row = document.createElement('span');
+        row.textContent = line;
+        return row;
+      });
+      tip.replaceChildren(title, ...lines);
+      if (canPopover) {
+        if (!tip.matches(':popover-open')) tip.showPopover();
+      } else {
+        tip.hidden = false;
+      }
+      const rect = button.getBoundingClientRect();
+      const width = tip.offsetWidth;
+      const left = Math.min(Math.max(8, rect.left + rect.width / 2 - width / 2), window.innerWidth - width - 8);
+      const above = rect.top - tip.offsetHeight - 8;
+      tip.style.left = `${left}px`;
+      tip.style.top = `${above > 8 ? above : rect.bottom + 8}px`;
+    };
+
+    const hideTip = () => {
+      tipOwner = null;
+      if (!tip) return;
+      if (canPopover) {
+        if (tip.matches(':popover-open')) tip.hidePopover();
+      } else {
+        tip.hidden = true;
+      }
+    };
+    if (tip && !canPopover) tip.hidden = true;
+
+    const barFrom = (target: EventTarget | null) =>
+      target instanceof Element ? (target.closest('.bar') as HTMLElement | null) : null;
+
+    document.addEventListener('pointerover', (event) => {
+      if (event.pointerType !== 'mouse') return;
+      const bar = barFrom(event.target);
+      if (bar) showTip(bar);
+    });
+    document.addEventListener('pointerout', (event) => {
+      if (event.pointerType !== 'mouse') return;
+      if (barFrom(event.target) && !barFrom(event.relatedTarget)) hideTip();
+    });
+    // Touch and keyboard: a tap, Enter or focus shows it; tapping elsewhere, moving
+    // focus away or Escape closes. (A tap fires focusin before click, so toggling
+    // on click would close the tip the tap had just opened.)
+    document.addEventListener('click', (event) => {
+      const bar = barFrom(event.target);
+      if (bar) showTip(bar);
+      else if (tipOwner) hideTip();
+    });
+    document.addEventListener('focusin', (event) => {
+      const bar = barFrom(event.target);
+      if (bar) showTip(bar);
+    });
+    document.addEventListener('focusout', (event) => {
+      if (barFrom(event.target)) hideTip();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') hideTip();
+    });
+    window.addEventListener('scroll', () => tipOwner && showTip(tipOwner), { passive: true });
+
+    // ------------------------------------------------------ live state --
+    let liveParts: Record<string, PartState> = {};
+    let liveTiles: Record<StatusTileId, PartState> | null = null;
+    /** Live-only text (endpoint host, message, error). Comes off the socket, is never recorded. */
+    let liveDetails: Record<string, string> = {};
+    let liveAt: string | null = null;
+    let liveDisk: number | null = null;
+    let history: HealthHistory | null = null;
+    let historyLoadedAt = 0;
+    let frameReceivedAt = 0;
+    /** Past this, a reading is no longer "now": better to say we don't know. */
+    const CURRENT_FOR_MS = 10 * 60_000;
+
+    const partLabel = (id: string) => (s.parts as Record<string, string>)[id] ?? id;
+
+    const renderCurrent = () => {
+      // The WebSocket wins; the recorder's latest minute fills in until it arrives.
+      const live = liveTiles !== null && Date.now() - frameReceivedAt < CURRENT_FOR_MS;
+      const latest = history?.latest;
+      // Age by the worker's clock plus time on this page, so a wrong local clock is harmless.
+      const latestAge = latest
+        ? Date.parse(history!.generatedAt) - Date.parse(latest.at) + (Date.now() - historyLoadedAt)
+        : Infinity;
+      const recorded = latest?.fetched && latestAge < CURRENT_FOR_MS ? latest : null;
+      const tilesNow = live ? liveTiles : (recorded?.tiles ?? null);
+      const partsNow = live ? liveParts : (recorded?.parts ?? {});
+      const at = live ? liveAt : (latest?.at ?? liveAt);
+      const disk = live ? liveDisk : (recorded?.diskPercent ?? null);
+
+      const states = tilesNow ? Object.values(tilesNow) : [];
+      const banner = states.includes('down') ? 'down' : states.includes('stale') ? 'stale' : states.includes('ok') ? 'ok' : 'unknown';
+      const bannerEl = $('sp-banner');
+      if (bannerEl) bannerEl.dataset.state = banner;
+      const bannerText = $('sp-banner-text');
+      if (bannerText) bannerText.textContent = s.banner[banner];
+      const updated = $('sp-updated');
+      if (updated) updated.textContent = at ? fill(s.lastUpdated, { time: stamp.format(new Date(at)) }) : '';
+
+      for (const id of STATUS_TILES) {
+        const monitored = PARTS.some((part) => part.tile === id && part.status === 'live');
+        const state: PartState = monitored ? (tilesNow?.[id] ?? 'unknown') : 'unknown';
+        const tile = $(`tile-${id}`);
+        if (tile) tile.dataset.state = monitored ? state : 'unmonitored';
+        const now = $(`tile-${id}-now`);
+        if (now) {
+          now.textContent = !monitored
+            ? s.unmonitored
+            : id === 'storage' && disk !== null
+              ? `${s.states[state]} · ${fill(s.diskUsage, { percent: disk })}`
+              : s.states[state];
+        }
+      }
+
+      for (const el of document.querySelectorAll<HTMLElement>('[data-part-now]')) {
+        const state = partsNow[el.dataset.partNow ?? ''];
+        el.textContent = state ? s.states[state] : '';
+        el.dataset.state = state ?? 'unknown';
+      }
+      for (const el of document.querySelectorAll<HTMLElement>('[data-part-detail]')) {
+        const detail = live ? liveDetails[el.dataset.partDetail ?? ''] : undefined;
+        el.textContent = detail ?? '';
+        el.hidden = !detail;
+      }
+    };
+
+    const onFrame = (health: HealthSnapshot | null | undefined) => {
+      const live = liveTileStates(health);
+      if (!live) return;
+      frameReceivedAt = Date.now();
+      liveTiles = live.tiles;
+      liveParts = live.parts;
+      liveDetails = {};
+      for (const tile of Object.values(health ?? {})) {
+        if (!tile || typeof tile !== 'object') continue;
+        for (const part of tile.parts ?? []) {
+          if (!part.id) continue;
+          const host = part.id === 'appview-jetstream-endpoint' ? part.name.split(': ')[1] : undefined;
+          const detail = [host, part.message, part.lastError].filter(Boolean).join(' / ');
+          if (detail) liveDetails[part.id] = detail;
+        }
+      }
+      liveAt = health?.checkedAt ?? new Date().toISOString();
+      const disk = health?.storage?.disk?.usedPercent;
+      liveDisk = typeof disk === 'number' && Number.isFinite(disk) ? Math.round(disk * 10) / 10 : null;
+      renderCurrent();
+    };
+
+    // --------------------------------------------------------- history --
+    const renderParts = (tileId: StatusTileId, dayLabels: string[]) => {
+      const list = $(`tile-${tileId}-parts`);
+      const tile = history?.tiles.find((entry) => entry.id === tileId);
+      if (!list || !tile) return;
+      list.replaceChildren(
+        ...tile.parts.map((part) => {
+          const li = document.createElement('li');
+          li.className = 'part';
+          const head = document.createElement('div');
+          head.className = 'part__head';
+          const name = document.createElement('span');
+          name.className = 'part__name';
+          name.textContent = partLabel(part.id);
+          const now = document.createElement('span');
+          now.className = 'part__now';
+          now.dataset.partNow = part.id;
+          const u90 = document.createElement('span');
+          u90.className = 'part__uptime wide';
+          u90.textContent = formatPercent(part.uptime90);
+          u90.setAttribute('aria-label', fill(s.uptimeAria, { days: strings.days, percent: u90.textContent }));
+          const u30 = document.createElement('span');
+          u30.className = 'part__uptime narrow';
+          u30.textContent = formatPercent(part.uptime30);
+          u30.setAttribute('aria-label', fill(s.uptimeAria, { days: strings.shortDays, percent: u30.textContent }));
+          head.append(name, now, u90, u30);
+          const bars = document.createElement('div');
+          bars.className = 'bars bars--days bars--part';
+          bars.setAttribute('role', 'group');
+          bars.setAttribute('aria-label', `${partLabel(part.id)}: ${fill(s.pastDays, { days: strings.days })}`);
+          renderBars(bars, part.days, dayLabels);
+          const detail = document.createElement('p');
+          detail.className = 'part__detail';
+          detail.dataset.partDetail = part.id;
+          detail.hidden = true;
+          li.append(head, bars, detail);
+          return li;
+        }),
+      );
+    };
+
+    const durationText = (minutes: number) =>
+      minutes < 60
+        ? fill(s.incidents.minutes, { minutes })
+        : fill(s.incidents.hours, { hours: Math.floor(minutes / 60), minutes: minutes % 60 });
+
+    const renderIncidents = (incidents: HealthIncident[]) => {
+      const list = $('sp-incidents');
+      if (!list) return;
+      if (!incidents.length) {
+        const li = document.createElement('li');
+        li.className = 'muted';
+        // Nothing recorded yet is not the same as nothing went wrong.
+        const recorded = history?.tiles.some((tile) => tile.days.some((bar) => bar[0] !== 'none'));
+        li.textContent = recorded ? s.incidents.empty : s.tip.none;
+        list.replaceChildren(li);
+        return;
+      }
+      list.replaceChildren(
+        ...incidents.map((incident) => {
+          const li = document.createElement('li');
+          li.className = 'incident';
+          li.dataset.kind = incident.kind;
+          const dot = document.createElement('span');
+          dot.className = 'incident__dot';
+          dot.setAttribute('aria-hidden', 'true');
+          const subject =
+            incident.subject === 'fetch' ? s.incidents.fetchSubject : s.tiles[incident.subject as StatusTileId]?.name ?? incident.subject;
+          const start = new Date(incident.startedAt);
+          const end = incident.endedAt ? new Date(incident.endedAt) : null;
+          const sameDay = end && jstDay(incident.startedAt) === jstDay(incident.endedAt!);
+          const range = end
+            ? `${md(incident.startedAt)} ${hhmm.format(start)}〜${sameDay ? '' : `${md(incident.endedAt!)} `}${hhmm.format(end)}`
+            : `${md(incident.startedAt)} ${hhmm.format(start)}〜`;
+          const text = document.createElement('span');
+          text.textContent = fill(s.incidents.line, {
+            subject,
+            kind: s.incidents.kinds[incident.kind],
+            range,
+            duration: durationText(incident.minutes),
+            status: end ? s.incidents.resolved : s.incidents.ongoing,
+          });
+          li.append(dot, text);
+          if (incident.parts.length) {
+            const parts = document.createElement('span');
+            parts.className = 'incident__parts';
+            parts.textContent = incident.parts.map(partLabel).join('、');
+            li.append(parts);
+          }
+          return li;
+        }),
+      );
+    };
+
+    const renderHistory = (data: HealthHistory) => {
+      history = data;
+      historyLoadedAt = Date.now();
+      const dayLabels = data.days.map((day) => dateFormat.format(new Date(`${day}T12:00:00+09:00`)));
+      const hourLabels = data.hours.map((hour) => {
+        const from = new Date(hour);
+        const to = new Date(from.getTime() + 3_600_000);
+        return `${md(hour)} ${fill(s.tip.hourRange, { from: hhmm.format(from), to: hhmm.format(to) })}`;
+      });
+
+      for (const tile of data.tiles) {
+        const days = $(`tile-${tile.id}-days`);
+        const hours = $(`tile-${tile.id}-hours`);
+        if (days) renderBars(days, tile.days, dayLabels);
+        if (hours) renderBars(hours, tile.hours, hourLabels);
+        for (const [suffix, uptime, span] of [
+          ['u90', tile.uptime90, strings.days],
+          ['u30', tile.uptime30, strings.shortDays],
+        ] as const) {
+          const el = $(`tile-${tile.id}-${suffix}`);
+          if (!el) continue;
+          el.textContent = formatPercent(uptime);
+          el.setAttribute('aria-label', fill(s.uptimeAria, { days: span, percent: el.textContent }));
+        }
+        renderParts(tile.id, dayLabels);
+      }
+      renderIncidents(data.incidents);
+      renderCurrent();
+    };
+
+    const loadHistory = async () => {
+      const data = await fetchHealthHistory();
+      const tiles = $('sp-tiles');
+      const notice = $('sp-notice');
+      if (data) {
+        renderHistory(data);
+        if (tiles) tiles.dataset.loaded = 'ok';
+        if (notice) notice.hidden = true;
+      } else if (!history) {
+        // Never leave grey bars that could be read as "no record" when we simply
+        // could not load anything.
+        if (tiles) tiles.dataset.loaded = 'error';
+        if (notice) {
+          notice.hidden = false;
+          notice.textContent = s.loadError;
+        }
+        const list = $('sp-incidents');
+        if (list) {
+          const li = document.createElement('li');
+          li.className = 'muted';
+          li.textContent = s.loadError;
+          list.replaceChildren(li);
+        }
+      }
+    };
+
+    void loadHistory();
+    // The recorder adds a minute at a time and the API caches for a minute.
+    setInterval(() => {
+      if (!document.hidden) void loadHistory();
+    }, 5 * 60_000);
+    // Lets an old reading expire even when nothing new arrives.
+    setInterval(renderCurrent, 60_000);
+
+    connectBotStatus({
+      onMessage: (data) => onFrame(data.health),
+      onStateChange: () => {},
+    });
+  }
+</script>
+
+<style is:global>
+  :root:has(body.is-bare) {
+    color-scheme: light dark;
+  }
+
+  body.is-bare {
+    --sp-page: var(--sp-page-l);
+    --sp-card: var(--sp-card-l);
+    --sp-border: var(--sp-border-l);
+    --sp-ink: var(--sp-ink-l);
+    --sp-ink-soft: var(--sp-inkSoft-l);
+    --sp-accent: var(--sp-accent-l);
+    --sp-ok: var(--sp-ok-l);
+    --sp-stale: var(--sp-stale-l);
+    --sp-down: var(--sp-down-l);
+    --sp-none: var(--sp-none-l);
+    --sp-hatch: var(--sp-hatch-l);
+    --sp-banner-ok: var(--sp-bannerOk-l);
+    --sp-banner-stale: var(--sp-bannerStale-l);
+    --sp-banner-down: var(--sp-bannerDown-l);
+    background: var(--sp-page);
+    color: var(--sp-ink);
+    font-family: system-ui, -apple-system, 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+    line-height: 1.6;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    body.is-bare {
+      --sp-page: var(--sp-page-d);
+      --sp-card: var(--sp-card-d);
+      --sp-border: var(--sp-border-d);
+      --sp-ink: var(--sp-ink-d);
+      --sp-ink-soft: var(--sp-inkSoft-d);
+      --sp-accent: var(--sp-accent-d);
+      --sp-ok: var(--sp-ok-d);
+      --sp-stale: var(--sp-stale-d);
+      --sp-down: var(--sp-down-d);
+      --sp-none: var(--sp-none-d);
+      --sp-hatch: var(--sp-hatch-d);
+      --sp-banner-ok: var(--sp-bannerOk-d);
+      --sp-banner-stale: var(--sp-bannerStale-d);
+      --sp-banner-down: var(--sp-bannerDown-d);
+    }
+  }
+
+  body.is-bare :focus-visible {
+    outline: 2px solid var(--sp-accent);
+    outline-offset: 2px;
+  }
+</style>
+
+<style is:global>
+  .sp__inner {
+    max-width: 72rem;
+    margin: 0 auto;
+    padding: 1.25rem 1rem 2rem;
+    display: grid;
+    gap: 0.9rem;
+  }
+
+  .sp__title {
+    margin: 0;
+    font-weight: 700;
+    font-size: clamp(1.8rem, 4vw, 2.4rem);
+    line-height: 1.2;
+  }
+
+  .sp__lead {
+    margin: -0.4rem 0 0;
+    color: var(--sp-ink-soft);
+  }
+
+  .sp .dot {
+    flex: none;
+    width: 0.9rem;
+    height: 0.9rem;
+    border-radius: 50%;
+    background: var(--dot, var(--sp-none));
+  }
+
+  /* Not fine: a hollow ring, so the state survives grayscale. */
+  .sp [data-state='stale'] > .dot,
+  .sp [data-state='down'] > .dot,
+  .sp [data-state='unknown'] > .dot,
+  .sp [data-state='unconfigured'] > .dot,
+  .sp [data-state='unmonitored'] > .dot,
+  .sp .tile:not([data-state='ok']) .tile__head > .dot {
+    background: transparent;
+    border: 3px solid var(--dot, var(--sp-hatch));
+  }
+
+  .sp [data-state='ok'] {
+    --dot: var(--sp-ok);
+  }
+  .sp [data-state='stale'] {
+    --dot: var(--sp-stale);
+  }
+  .sp [data-state='down'] {
+    --dot: var(--sp-down);
+  }
+  .sp [data-state='unknown'],
+  .sp [data-state='unconfigured'],
+  .sp [data-state='unmonitored'] {
+    --dot: var(--sp-hatch);
+  }
+
+  .sp__banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem 0.6rem;
+    padding: 0.75rem 1rem;
+    border-radius: 0.6rem;
+    border: 1px solid var(--dot, var(--sp-border));
+    background: var(--sp-card);
+  }
+  .sp__banner[data-state='ok'] {
+    background: var(--sp-banner-ok);
+  }
+  .sp__banner[data-state='stale'] {
+    background: var(--sp-banner-stale);
+  }
+  .sp__banner[data-state='down'] {
+    background: var(--sp-banner-down);
+  }
+  .sp__banner strong {
+    font-size: 1.05rem;
+  }
+
+  .sp__updated {
+    margin-left: auto;
+    font-size: 0.8rem;
+    color: var(--sp-ink-soft);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .sp__legend {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.1rem;
+    font-size: 0.85rem;
+    color: var(--sp-ink-soft);
+  }
+  .sp__legend li {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+  .sp .swatch {
+    width: 0.8rem;
+    height: 0.8rem;
+    border-radius: 3px;
+  }
+
+  .sp__notice {
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--sp-ink-soft);
+  }
+
+  .sp__tiles {
+    display: grid;
+    gap: 0.9rem;
+  }
+
+  .sp .tile {
+    display: grid;
+    gap: 0.3rem;
+    padding: 1rem 1.1rem 0.8rem;
+    border-radius: 0.75rem;
+    background: var(--sp-card);
+    border: 1px solid var(--sp-border);
+  }
+
+  .sp .tile__head {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: start;
+    gap: 0 0.6rem;
+  }
+  .sp .tile__head > .dot {
+    margin-top: 0.4rem;
+  }
+  .sp .tile__name {
+    margin: 0;
+    font-weight: 700;
+    font-size: 1.2rem;
+    line-height: 1.4;
+  }
+  .sp .tile__role {
+    margin: 0;
+    font-size: 0.82rem;
+    color: var(--sp-ink-soft);
+  }
+  .sp .tile__uptime {
+    margin: 0;
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--sp-accent);
+    font-variant-numeric: tabular-nums;
+  }
+  .sp .tile__now {
+    margin: 0 0 0.2rem 1.5rem;
+    font-size: 0.82rem;
+    color: var(--sp-ink-soft);
+  }
+
+  .sp .bars-label {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 0.3rem;
+    font-size: 0.72rem;
+    color: var(--sp-ink-soft);
+  }
+
+  .sp .bars {
+    display: flex;
+    gap: 3px;
+    align-items: stretch;
+  }
+  @media (min-width: 72rem) {
+    .sp .bars--days {
+      gap: 5px;
+    }
+  }
+  .sp .bars--hours {
+    gap: 5px;
+  }
+  .sp .bars--days {
+    height: 2.1rem;
+  }
+  .sp .bars--hours {
+    height: 0.95rem;
+  }
+  .sp .bars--part {
+    height: 1.4rem;
+  }
+
+  .sp .bar {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 2px;
+    background: var(--sp-none);
+    cursor: pointer;
+  }
+  .sp .bar:disabled {
+    cursor: default;
+  }
+  .sp .bar:hover:not(:disabled) {
+    filter: brightness(0.9);
+  }
+  .sp .bar[data-level='ok'],
+  .sp .swatch[data-level='ok'] {
+    background: var(--sp-ok);
+  }
+  .sp .bar[data-level='stale'],
+  .sp .swatch[data-level='stale'] {
+    background: var(--sp-stale);
+  }
+  .sp .bar[data-level='down'],
+  .sp .swatch[data-level='down'] {
+    background: var(--sp-down);
+  }
+  .sp .swatch[data-level='none'] {
+    background: var(--sp-none);
+  }
+  .sp .bar[data-level='unreachable'],
+  .sp .swatch[data-level='unreachable'] {
+    background: repeating-linear-gradient(
+      135deg,
+      var(--sp-hatch) 0 1.5px,
+      var(--sp-none) 1.5px 4px
+    );
+  }
+
+  /* Phones: the last 30 days. UptimeRobot does the same; 90 bars would be ~2px. */
+  .sp .narrow {
+    display: none;
+  }
+  @media (max-width: 40rem) {
+    .sp .wide {
+      display: none;
+    }
+    .sp .narrow {
+      display: inline;
+    }
+    .sp .bars--days .bar:nth-last-child(n + 31) {
+      display: none;
+    }
+    .sp .bars--days {
+      gap: 5px;
+    }
+  }
+
+  .sp__tiles[data-loaded='loading'] .bars {
+    opacity: 0.55;
+  }
+  /* Could not load: outline the empty bars so they cannot pass for "no record". */
+  .sp__tiles[data-loaded='error'] .bar {
+    background: transparent;
+    outline: 1px dashed var(--sp-hatch);
+    outline-offset: -1px;
+  }
+
+  .sp .tile__details summary {
+    width: fit-content;
+    margin-top: 0.4rem;
+    cursor: pointer;
+    color: var(--sp-accent);
+    font-weight: 700;
+    font-size: 0.9rem;
+  }
+  .sp .tile__rule {
+    margin: 0.4rem 0 0.2rem;
+    font-size: 0.78rem;
+    color: var(--sp-ink-soft);
+  }
+  .sp .parts {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.55rem;
+  }
+  .sp .part {
+    display: grid;
+    gap: 0.15rem;
+  }
+  .sp .part__head {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    font-size: 0.85rem;
+  }
+  .sp .part__name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .sp .part__now {
+    font-size: 0.75rem;
+    color: var(--dot, var(--sp-ink-soft));
+  }
+  .sp .part__detail {
+    margin: 0;
+    font-size: 0.75rem;
+    color: var(--sp-ink-soft);
+    overflow-wrap: anywhere;
+  }
+  .sp .part__detail[hidden] {
+    display: none;
+  }
+  .sp .part__uptime {
+    margin-left: auto;
+    color: var(--sp-accent);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .sp__incidents {
+    padding: 1rem 1.1rem;
+    border-radius: 0.75rem;
+    background: var(--sp-card);
+    border: 1px solid var(--sp-border);
+  }
+  .sp__incidents h2 {
+    font-weight: 700;
+    margin: 0 0 0.4rem;
+    font-size: 1.15rem;
+  }
+  .sp__incidents ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.3rem;
+    font-size: 0.88rem;
+  }
+  .sp__incidents .incident {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 0.5rem;
+    align-items: baseline;
+  }
+  .sp__incidents .incident__dot {
+    width: 0.65rem;
+    height: 0.65rem;
+    border-radius: 50%;
+    background: var(--sp-stale);
+  }
+  .sp__incidents .incident[data-kind='down'] .incident__dot {
+    background: var(--sp-down);
+  }
+  .sp__incidents .incident[data-kind='unreachable'] .incident__dot {
+    background: repeating-linear-gradient(135deg, var(--sp-hatch) 0 1.5px, var(--sp-none) 1.5px 3.5px);
+  }
+  .sp__incidents .incident__parts {
+    grid-column: 2;
+    font-size: 0.75rem;
+    color: var(--sp-ink-soft);
+  }
+  .sp__incidents .muted,
+  .sp .muted {
+    color: var(--sp-ink-soft);
+  }
+
+  .sp__back {
+    margin: 0;
+    text-align: center;
+    font-size: 0.85rem;
+  }
+  .sp__back a {
+    color: var(--sp-ink-soft);
+  }
+
+  .sp .tip {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    max-width: 16rem;
+    padding: 0.45rem 0.65rem;
+    border-radius: 0.45rem;
+    border: 1px solid var(--sp-border);
+    background: var(--sp-card);
+    color: var(--sp-ink);
+    box-shadow: 0 6px 20px rgb(0 0 0 / 0.18);
+    font-size: 0.78rem;
+    line-height: 1.5;
+    pointer-events: none;
+  }
+  .sp .tip:not([hidden]):not([popover]),
+  .sp .tip:popover-open {
+    display: grid;
+  }
+</style>

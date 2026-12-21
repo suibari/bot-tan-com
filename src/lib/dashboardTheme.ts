@@ -88,3 +88,51 @@ export const EVENT_EMOJI: Record<string, string> = {
   answer: '💬',
   recap: '📅',
 };
+
+/**
+ * The status page is the one place outside /memory with its own surface: a
+ * plain, UptimeRobot-like page that follows the OS light/dark setting. Bars are
+ * marks, so ok / stale / down each clear 3:1 against the card they sit on:
+ *
+ *   light, on #ffffff: ok 3.49, stale 3.40, down 4.58, hatch 3.59
+ *   dark,  on #162030: ok 7.14, stale 7.76, down 5.36, hatch 5.72
+ *
+ * "none" (no record) is deliberately faint — it is the absence of data, and must
+ * never read as a state. Colour is never the only cue: every bar carries its
+ * breakdown as text (tooltip and accessible name), and "could not check" is
+ * hatched rather than coloured.
+ */
+export const STATUS_PAGE_COLORS = {
+  light: {
+    page: '#eef3f8',
+    card: '#ffffff',
+    border: '#d5dee8',
+    ink: '#1f2933',
+    inkSoft: '#5b6776',
+    accent: '#1d6fa5',
+    ok: '#2e9c57',
+    stale: '#c27c00',
+    down: '#d43f3f',
+    none: '#d9dee5',
+    hatch: '#7d8899',
+    bannerOk: '#e3f6ea',
+    bannerStale: '#fdf1d8',
+    bannerDown: '#fbe3e1',
+  },
+  dark: {
+    page: '#0f1722',
+    card: '#162030',
+    border: '#2a3647',
+    ink: '#e6edf5',
+    inkSoft: '#a3b1c2',
+    accent: '#6cb8ec',
+    ok: '#3cc274',
+    stale: '#e5a823',
+    down: '#f2675f',
+    none: '#2e3a4b',
+    hatch: '#8b9ab0',
+    bannerOk: '#173326',
+    bannerStale: '#3a2e12',
+    bannerDown: '#3d1d1d',
+  },
+} as const;

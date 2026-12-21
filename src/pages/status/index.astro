@@ -1,0 +1,13 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import StatusPage from '../../components/status/StatusPage.astro';
+import StatusHeader from '../../components/status/StatusHeader.astro';
+import { useTranslations } from '../../i18n';
+
+const t = useTranslations('ja');
+---
+
+<BaseLayout lang="ja" path="/status/" title={t.status.metaTitle} description={t.status.metaDescription} bare>
+  <StatusHeader slot="header" lang="ja" />
+  <StatusPage lang="ja" />
+</BaseLayout>

@@ -1,3 +1,5 @@
+import { STATUS_TILES, type PartId, type StatusTileId } from '../../worker/src/tiles';
+
 export const LOCALES = ['ja', 'en', 'sv'] as const;
 export type Lang = (typeof LOCALES)[number];
 
@@ -5,9 +7,19 @@ export type Lang = (typeof LOCALES)[number];
 export const STATUSES = ['Sleep', 'WakeUp', 'Study', 'FreeTime', 'Relax'] as const;
 export type Status = (typeof STATUSES)[number];
 
-/** The service-continuity signals shown in the health strip. */
-export const HEALTH_TILES = ['jetstream', 'botServer', 'localLlm', 'webSearch', 'storage'] as const;
-export type HealthTileId = (typeof HEALTH_TILES)[number];
+/**
+ * The status page's tiles and probes. The mapping itself lives with the
+ * history worker (worker/src/tiles.ts) so the recorder and the page can never
+ * disagree about which probe belongs where.
+ */
+export { STATUS_TILES, type PartId, type StatusTileId };
+
+/** Colours a history bar can take. */
+export const BAR_LEVELS = ['ok', 'stale', 'down', 'none', 'unreachable'] as const;
+export type BarLevelId = (typeof BAR_LEVELS)[number];
+
+/** What a status-page incident can be about: a tile, or the recorder failing to reach /health. */
+export type IncidentKindId = 'down' | 'stale' | 'unreachable';
 
 export const HEALTH_STATES = ['ok', 'stale', 'down', 'unknown', 'unconfigured'] as const;
 export type HealthStateId = (typeof HEALTH_STATES)[number];
@@ -85,6 +97,8 @@ export interface Dictionary {
      * link to it is ordinary navigation and reads in the visitor's language.
      */
     memory: string;
+    /** The status page (/status/). */
+    status: string;
     /** Label of the *other* language, used on the toggle button. */
     switchTo: string;
     skipToContent: string;
@@ -131,18 +145,15 @@ export interface Dictionary {
       /** Screen-reader description of the meter, e.g. "Energy: 62%". */
       aria: string;
     };
+    /**
+     * The live tiles moved to the status page. The home page keeps a link to it
+     * with a one-line live summary in place of the old strip.
+     */
     health: {
       heading: string;
-      tiles: Record<HealthTileId, string>;
-      states: Record<HealthStateId, string>;
-      storageStates: Record<HealthStateId, string>;
-      storageSummary: string;
-      storageAria: string;
-      /** Toggle that reveals the per-probe breakdown. */
-      detailLabel: string;
-      lastOkLabel: string;
-      /** Sub-headings inside a tile's breakdown when it mixes networks. */
-      groups: Record<'bsky' | 'nagi' | 'shared', string>;
+      linkLabel: string;
+      linkLead: string;
+      summary: Record<'ok' | 'stale' | 'down' | 'unknown', string>;
     };
     timeline: {
       heading: string;
@@ -235,6 +246,71 @@ export interface Dictionary {
     };
     /** Shown when the WebSocket never connects. */
     offline: string;
+  };
+
+  /** The status page: live state, 90-day history, and recent incidents. */
+  status: {
+    metaTitle: string;
+    metaDescription: string;
+    navTop: string;
+    heading: string;
+    lead: string;
+    /** Banner across the top. `unknown` is shown until the first reading lands. */
+    banner: Record<'ok' | 'stale' | 'down' | 'unknown', string>;
+    /** Supports {time}. */
+    lastUpdated: string;
+    legend: Record<BarLevelId, string>;
+    tiles: Record<StatusTileId, { name: string; role: string }>;
+    parts: Record<PartId, string>;
+    /** Current state of a tile or probe. */
+    states: Record<HealthStateId, string>;
+    /** Supports {days}. */
+    pastDays: string;
+    today: string;
+    last24h: string;
+    now: string;
+    details: string;
+    /** Accessible name of the percentage. Supports {days} and {percent}. */
+    uptimeAria: string;
+    /** How each tile's percentage is counted, shown inside its details. */
+    uptimeRules: {
+      standard: string;
+      colocated: string;
+      staleIsUp: string;
+    };
+    /** Shown on a tile with no probe in /health yet (Nagi PDS). */
+    unmonitored: string;
+    /** Supports {percent}. */
+    diskUsage: string;
+    /** Bar breakdown. Minute lines support {minutes}. */
+    tip: {
+      hourRange: string;
+      ok: string;
+      stale: string;
+      down: string;
+      unreachable: string;
+      unknown: string;
+      none: string;
+    };
+    incidents: {
+      heading: string;
+      empty: string;
+      /** "{subject} {kind}": the verb phrase for each kind. */
+      kinds: Record<IncidentKindId, string>;
+      /** Subject used for recorder outages. */
+      fetchSubject: string;
+      /** Supports {subject}, {kind}, {range}, {duration}, {status}. */
+      line: string;
+      ongoing: string;
+      resolved: string;
+      /** Supports {minutes}. */
+      minutes: string;
+      /** Supports {hours} and {minutes}. */
+      hours: string;
+    };
+    loading: string;
+    loadError: string;
+    backToTop: string;
   };
 
   friends: {
