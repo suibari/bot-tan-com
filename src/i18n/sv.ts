@@ -107,7 +107,7 @@ export const sv: Dictionary = {
       linkLabel: 'Öppna statussidan',
       linkLead: 'Hur allt bakom Nagi och Bot-tan mår just nu, och historiken, finns nu på statussidan.',
       summary: {
-        ok: 'Allt som övervakas körs okej',
+        ok: 'Alla huvuddelar körs okej',
         stale: 'Något är lite skakigt',
         down: 'Något har stannat',
         unknown: 'Kontrollerar läget…',
@@ -214,7 +214,7 @@ export const sv: Dictionary = {
     heading: 'Status',
     lead: 'Hur allt bakom Nagi och Bot-tan mår just nu, och hur det har mått.',
     banner: {
-      ok: 'Allt som övervakas körs okej',
+      ok: 'Alla huvuddelar körs okej',
       stale: 'Något är lite skakigt just nu',
       down: 'Något har stannat just nu',
       unknown: 'Kontrollerar läget',
@@ -233,8 +233,13 @@ export const sv: Dictionary = {
       appviewApi: { name: 'Nagi AppView API', role: 'Skickar data till appen' },
       llm: { name: 'Nagi LLM', role: 'Tänker ut Bot-tans svar' },
       pds: { name: 'Nagi PDS', role: 'Där Nagi-konton förvarar sin data' },
-      search: { name: 'Nagis sökmotor', role: 'Bakom sök och rekommendationer' },
       storage: { name: 'Lagring', role: 'Där bilder och data sparas' },
+    },
+    auxiliaryTiles: {
+      search: {
+        name: 'Sökhjälpen för Nagi LLM',
+        note: 'Slår upp saker när Bot-tan tänker ut ett svar. Problem här räknas inte in i läget eller procenten för Nagi LLM. När den gratis sökkvoten är slut visas ”Lite skakigt”, men det räknas inte som stannat.',
+      },
     },
     parts: {
       'upstream-websocket': 'Uppströmsanslutning',
@@ -273,7 +278,7 @@ export const sv: Dictionary = {
       colocated:
         'Procenten är andelen tid det var okej. En del av detta körs på Bot-tans egen server, så tid vi inte kunde kontrollera räknas som stannat.',
       staleIsUp:
-        'Procenten är andelen tid det inte hade stannat. ”Lite skakigt” (varning om diskutrymme, eller slut på gratis sökkvot) räknas inte som stannat. Tid vi inte kunde kontrollera räknas inte.',
+        'Procenten är andelen tid det inte hade stannat. ”Lite skakigt” (varning om diskutrymme) räknas inte som stannat. Tid vi inte kunde kontrollera räknas inte.',
     },
     unmonitored: 'Den här delen registreras inte än (övervakningen förbereds).',
     diskUsage: '{percent}% använt',

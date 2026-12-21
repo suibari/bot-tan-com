@@ -260,6 +260,7 @@ const runtimeStrings = {
     type TopPostPayload,
   } from '../../lib/botStatus';
   import { sketchSparkline } from '../../lib/sketch';
+  import { summaryState } from '../../lib/statusTiles';
 
   interface RuntimeStrings {
     locale: string;
@@ -393,20 +394,12 @@ const runtimeStrings = {
 
     // ------------------------------------------------------------ health --
     // The tiles themselves live on the status page; the home page keeps a
-    // one-line live summary next to the link, regrouped into the same seven
-    // tiles.
+    // one-line live summary next to the link, judged the same way as the
+    // status page's banner.
     const renderHealth = (health: HealthSnapshot | null | undefined) => {
       const el = $('health-summary');
       if (!el) return;
-      const live = liveTileStates(health);
-      const states = live ? Object.values(live.tiles) : [];
-      const summary: 'ok' | 'stale' | 'down' | 'unknown' = states.includes('down')
-        ? 'down'
-        : states.includes('stale')
-          ? 'stale'
-          : states.includes('ok')
-            ? 'ok'
-            : 'unknown';
+      const summary = summaryState(liveTileStates(health)?.tiles);
       el.dataset.state = summary;
       el.style.setProperty('--state-color', strings.tokens.healthState[summary]);
       setText('health-summary-text', strings.health.summary[summary]);

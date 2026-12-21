@@ -107,7 +107,7 @@ export const en: Dictionary = {
       linkLabel: 'Open the status page',
       linkLead: 'The current state of everything behind Nagi and Bot-tan, and its history, now lives on the status page.',
       summary: {
-        ok: 'Everything we monitor is running fine',
+        ok: 'All the main parts are running fine',
         stale: 'Something is a little off',
         down: 'Something has stopped',
         unknown: 'Checking the current state…',
@@ -214,7 +214,7 @@ export const en: Dictionary = {
     heading: 'Status',
     lead: 'How everything behind Nagi and Bot-tan is doing right now, and how it has been doing.',
     banner: {
-      ok: 'Everything we monitor is running fine',
+      ok: 'All the main parts are running fine',
       stale: 'Something is a little off right now',
       down: 'Something has stopped right now',
       unknown: 'Checking the current state',
@@ -233,8 +233,13 @@ export const en: Dictionary = {
       appviewApi: { name: 'Nagi AppView API', role: 'Serves the data the app shows' },
       llm: { name: 'Nagi LLM', role: 'Thinks up Bot-tan’s replies' },
       pds: { name: 'Nagi PDS', role: 'Where Nagi accounts keep their data' },
-      search: { name: 'Nagi search engine', role: 'Behind search and recommendations' },
       storage: { name: 'Storage', role: 'Where images and data are kept' },
+    },
+    auxiliaryTiles: {
+      search: {
+        name: 'Search helper for Nagi LLM',
+        note: 'Looks things up while Bot-tan thinks up a reply. Trouble here does not count towards the state or percentage of Nagi LLM. Running out of the free search quota shows as “A little off”, but does not count as stopped.',
+      },
     },
     parts: {
       'upstream-websocket': 'Upstream connection',
@@ -273,7 +278,7 @@ export const en: Dictionary = {
       colocated:
         'The percentage is the share of time this was fine. Part of this runs on Bot-tan’s own server, so time we could not check counts as stopped.',
       staleIsUp:
-        'The percentage is the share of time this was not stopped. “A little off” (a disk-space warning, or the free search quota running out) does not count as stopped. Time we could not check is left out.',
+        'The percentage is the share of time this was not stopped. “A little off” (a disk-space warning) does not count as stopped. Time we could not check is left out.',
     },
     unmonitored: 'This part is not being recorded yet (monitoring is still being set up).',
     diskUsage: '{percent}% used',

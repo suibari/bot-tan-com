@@ -104,7 +104,7 @@ export const ja: Dictionary = {
       linkLabel: 'ステータスページで見る',
       linkLead: 'Nagiとbotたんを支える仕組みの、いまの調子とこれまでの記録はステータスページにまとめました。',
       summary: {
-        ok: 'いまは監視中の部分がぜんぶ元気だよ',
+        ok: 'いまはおもな部分がぜんぶ元気だよ',
         stale: 'ちょっと不調なところがあるみたい',
         down: '止まっているところがあるみたい',
         unknown: 'いまの調子を確認中…',
@@ -211,7 +211,7 @@ export const ja: Dictionary = {
     heading: 'ステータス',
     lead: 'Nagiと全肯定botたんを支える仕組みの、いまの調子とこれまでの記録です。',
     banner: {
-      ok: '監視中の部分はいま全部元気です',
+      ok: 'おもな部分はいま全部元気です',
       stale: 'いまちょっと不調なところがあります',
       down: 'いま止まっているところがあります',
       unknown: 'いまの調子を確認しています',
@@ -230,8 +230,13 @@ export const ja: Dictionary = {
       appviewApi: { name: 'Nagi AppView API', role: '画面にデータを返す側' },
       llm: { name: 'Nagi LLM', role: 'botたんの返事を考える側' },
       pds: { name: 'Nagi PDS', role: 'Nagiアカウントのデータ置き場' },
-      search: { name: 'Nagi検索エンジン', role: '検索・おすすめの裏側' },
       storage: { name: 'ストレージ', role: '画像やデータの保存先' },
+    },
+    auxiliaryTiles: {
+      search: {
+        name: 'Nagi LLMの検索補助',
+        note: 'botたんが返事を考えるときの調べものを手伝う部分です。ここの不調は、Nagi LLMの調子や割合には入れていません。検索の無料枠を使い切ると「ちょっと不調」になりますが、止まったとは数えません。',
+      },
     },
     parts: {
       'upstream-websocket': '上流への接続',
@@ -270,7 +275,7 @@ export const ja: Dictionary = {
       colocated:
         '割合は「元気」だった時間の割合です。botたんのサーバーで動いている仕組みを含むので、取得不可の時間は止まっていたものとして数えています。',
       staleIsUp:
-        '割合は止まっていなかった時間の割合です。「ちょっと不調」（容量の警告や検索の無料枠切れ）は止まったとは数えません。取得不可の時間も数えていません。',
+        '割合は止まっていなかった時間の割合です。「ちょっと不調」（容量の警告）は止まったとは数えません。取得不可の時間も数えていません。',
     },
     unmonitored: 'この部分はまだ記録していません（監視の準備中）。',
     diskUsage: '使用率 {percent}%',

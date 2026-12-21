@@ -504,7 +504,8 @@ export async function fetchHealthHistory(): Promise<HistoryResponse | null> {
 
 /**
  * Regroups a live /health snapshot (old five-tile layout, probes keyed by id)
- * into the status page's seven tiles, with the same rule the recorder uses.
+ * into the recorder's seven tiles, with the same rule the recorder uses. Which of
+ * them get a card on the page is decided in statusTiles.ts.
  */
 export function liveTileStates(health: HealthSnapshot | null | undefined): {
   tiles: Record<StatusTileId, PartState>;

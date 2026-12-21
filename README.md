@@ -77,11 +77,13 @@ bot の biorhythm server から WebSocket でリアルタイムに受け取り�
 保存するのは状態と時刻、ディスク使用率だけです（`lastError` / `message` は保存しません）。
 
 - 部品とタイルの対応、割合の数え方: `worker/src/tiles.ts`（サイト側も同じファイルを読む）
+- サイトでの見せ方（どのタイルを独立して出すか、上部の要約の判定）: `src/lib/statusTiles.ts`。
+  検索（`search`）は記録・集計では1タイルのままで、表示だけ Nagi LLM の「くわしく」に入れている
 - 色のしきい値、障害判定: `worker/src/aggregate.ts`
 - 保持期間: 生データ90日、時間別30日、日別は無期限（日付境界は JST）
 - 部品を増やすとき: `PARTS` に ID を足す（`src/i18n` の `parts` に名前が無いと型チェックで落ちる）。
   bot-tan-core の `/health` にまだ出ていない部品は `status` を `proposed` にしておき（未監視の扱い）、
-  出るようになったら `live` に変える。いまは Nagi PDS（`nagi-pds`）も含めて7タイルすべて監視中
+  出るようになったら `live` に変える。いまは Nagi PDS（`nagi-pds`）も含めて記録上の7タイルすべて監視中
 
 ### ローカルで動かす
 
