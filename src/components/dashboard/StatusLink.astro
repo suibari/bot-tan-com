@@ -1,0 +1,117 @@
+---
+/**
+ * Where the five live tiles used to be. The full picture — seven tiles, the
+ * 90-day history and recent incidents — moved to the status page; this keeps a
+ * live one-line summary (fed by the same WebSocket frame) and the way there.
+ */
+import { localizedPath, type Dictionary, type Lang } from '../../i18n';
+
+interface Props {
+  t: Dictionary;
+  lang: Lang;
+}
+
+const { t, lang } = Astro.props;
+const h = t.dashboard.health;
+---
+
+<section class="status-link" aria-labelledby="health-heading">
+  <h3 class="status-link__heading" id="health-heading">{h.heading}</h3>
+  <div class="status-link__card">
+    <p class="status-link__summary" id="health-summary" data-state="unknown" aria-live="polite">
+      <span class="status-link__dot" aria-hidden="true"></span>
+      <span id="health-summary-text">{h.summary.unknown}</span>
+    </p>
+    <p class="status-link__lead">{h.linkLead}</p>
+    <a class="status-link__button" href={localizedPath(lang, '/status/')}>
+      {h.linkLabel} <span aria-hidden="true">→</span>
+    </a>
+  </div>
+</section>
+
+<style>
+  .status-link {
+    display: grid;
+    gap: 0.6rem;
+  }
+
+  .status-link__heading {
+    margin: 0;
+    font-family: var(--font-hand);
+    font-size: 0.95rem;
+    color: var(--color-ink-soft);
+  }
+
+  .status-link__card {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      'summary button'
+      'lead    button';
+    align-items: center;
+    gap: 0.2rem 1rem;
+    padding: 0.7rem 0.9rem;
+    border-radius: 0.5rem;
+    background: color-mix(in srgb, var(--color-paper) 88%, transparent);
+    border: 1.5px solid color-mix(in srgb, var(--color-ink) 16%, transparent);
+  }
+
+  @media (max-width: 40rem) {
+    .status-link__card {
+      grid-template-columns: 1fr;
+      grid-template-areas: 'summary' 'lead' 'button';
+    }
+  }
+
+  .status-link__summary {
+    grid-area: summary;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    font-family: var(--font-hand);
+    font-size: 0.95rem;
+  }
+
+  .status-link__dot {
+    flex: none;
+    width: 0.85rem;
+    height: 0.85rem;
+    border-radius: 50%;
+    color: var(--state-color, #8a8079);
+    background: currentColor;
+    box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 22%, transparent);
+  }
+
+  /* Anything but "all fine" is a hollow ring, so the state survives grayscale. */
+  .status-link__summary:not([data-state='ok']) .status-link__dot {
+    background: var(--color-paper);
+    border: 3px solid currentColor;
+  }
+
+  .status-link__lead {
+    grid-area: lead;
+    margin: 0;
+    font-size: 0.78rem;
+    line-height: 1.6;
+    color: var(--color-ink-soft);
+  }
+
+  .status-link__button {
+    grid-area: button;
+    justify-self: start;
+    padding: 0.35rem 0.9rem;
+    border-radius: 999px;
+    border: 2px solid var(--color-sky-deep);
+    color: var(--color-sky-deep);
+    font-family: var(--font-hand);
+    font-size: 0.9rem;
+    text-decoration: none;
+    white-space: nowrap;
+    background: var(--color-paper);
+  }
+
+  .status-link__button:hover {
+    background: color-mix(in srgb, var(--color-sky) 25%, var(--color-paper));
+  }
+</style>

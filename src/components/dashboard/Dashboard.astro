@@ -2,7 +2,7 @@
 import Section from '../Section.astro';
 import SketchCard from '../SketchCard.astro';
 import MoodCard from './MoodCard.astro';
-import HealthStrip from './HealthStrip.astro';
+import StatusLink from './StatusLink.astro';
 import DayTimeline from './DayTimeline.astro';
 import NetworkPanel from './NetworkPanel.astro';
 import TopPostCard from './TopPostCard.astro';
@@ -122,7 +122,7 @@ const runtimeStrings = {
 
       <p class="dash__offline" id="dash-offline" hidden>{d.offline}</p>
 
-      <HealthStrip t={t} />
+      <StatusLink t={t} lang={lang} />
 
       <hr class="dash__rule" />
 
@@ -252,11 +252,9 @@ const runtimeStrings = {
     type BotStatusPayload,
     type BotStatusName,
     type ConnectionState,
-    type HealthPart,
-    type HealthPartGroup,
+    liveTileStates,
     type HealthSnapshot,
     type HealthState,
-    type HealthTileId,
     type HistoryPayload,
     type TimelinePayload,
     type TopPostPayload,
@@ -301,14 +299,9 @@ const runtimeStrings = {
     offline: string;
     health: {
       heading: string;
-      tiles: Record<HealthTileId, string>;
-      states: Record<HealthState, string>;
-      storageStates: Record<HealthState, string>;
-      storageSummary: string;
-      storageAria: string;
-      detailLabel: string;
-      lastOkLabel: string;
-      groups: Record<'bsky' | 'nagi' | 'shared', string>;
+      linkLabel: string;
+      linkLead: string;
+      summary: Record<'ok' | 'stale' | 'down' | 'unknown', string>;
     };
     timeline: {
       heading: string;
@@ -399,129 +392,24 @@ const runtimeStrings = {
     };
 
     // ------------------------------------------------------------ health --
-    const HEALTH_TILES: HealthTileId[] = ['jetstream', 'botServer', 'localLlm', 'webSearch', 'storage'];
-    const HEALTH_GROUP_ORDER: HealthPartGroup[] = ['shared', 'bsky', 'nagi'];
-
-    const formatBytes = (bytes: number): string => {
-      if (!Number.isFinite(bytes) || bytes < 0) return '---';
-      const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB'];
-      const index = Math.min(Math.floor(Math.log(Math.max(bytes, 1)) / Math.log(1024)), units.length - 1);
-      const value = bytes / 1024 ** index;
-      return `${new Intl.NumberFormat(strings.locale, { maximumFractionDigits: 1 }).format(value)} ${units[index]}`;
-    };
-
+    // The tiles themselves live on the status page; the home page keeps a
+    // one-line live summary next to the link, regrouped into the same seven
+    // tiles. Nagi PDS has no probe yet and stays out of the summary.
     const renderHealth = (health: HealthSnapshot | null | undefined) => {
-      for (const id of HEALTH_TILES) {
-        const tile = health?.[id];
-        const state: HealthState = tile?.state ?? 'unknown';
-
-        const el = $(`health-${id}`);
-        if (el) {
-          el.dataset.state = state;
-          el.style.setProperty('--state-color', strings.tokens.healthState[state]);
-        }
-        const disk = tile?.disk;
-        const diskPercent = disk?.usedPercent;
-        const hasDiskUsage = id === 'storage'
-          && typeof diskPercent === 'number'
-          && Number.isFinite(diskPercent)
-          && typeof disk?.availableBytes === 'number';
-        const percent = hasDiskUsage ? Math.round(diskPercent * 10) / 10 : 0;
-        setText(
-          `health-${id}-state`,
-          hasDiskUsage
-            ? template(strings.health.storageSummary, {
-                percent: numberFormat.format(percent),
-                available: formatBytes(disk.availableBytes!),
-              })
-            : id === 'storage'
-              ? strings.health.storageStates[state]
-              : id === 'localLlm' && tile?.parts?.find(part => part.id === 'ollama-placement')?.message
-                ? tile.parts.find(part => part.id === 'ollama-placement')!.message!
-                : strings.health.states[state],
-        );
-
-        if (id === 'storage') {
-          const meter = $('health-storage-meter') as HTMLProgressElement | null;
-          if (meter) {
-            meter.hidden = !hasDiskUsage;
-            if (hasDiskUsage) {
-              meter.value = percent;
-              meter.setAttribute(
-                'aria-label',
-                template(strings.health.storageAria, { percent: numberFormat.format(percent) }),
-              );
-            }
-          }
-        }
-
-        // The breakdown is built with the DOM API: probe names and error text
-        // come off the wire and must never be interpreted as markup.
-        const parts = $(`health-${id}-parts`);
-        if (!parts) continue;
-        parts.replaceChildren();
-
-        // Tiles that mix Bluesky and Nagi probes get a sub-heading per network,
-        // in a fixed order, so "AppView" never leaves the reader guessing whose.
-        const tileParts = tile?.parts ?? [];
-        const groupOf = (part: HealthPart) => part.group ?? 'shared';
-        const groupsInTile = HEALTH_GROUP_ORDER.filter((group) =>
-          tileParts.some((part) => groupOf(part) === group),
-        );
-        const showGroups = groupsInTile.length > 1;
-        const orderedParts = showGroups
-          ? groupsInTile.flatMap((group) => tileParts.filter((part) => groupOf(part) === group))
-          : tileParts;
-        let currentGroup: string | undefined;
-
-        for (const part of orderedParts) {
-          if (showGroups && groupOf(part) !== currentGroup) {
-            currentGroup = groupOf(part);
-            const heading = document.createElement('li');
-            heading.className = 'part__group';
-            heading.textContent = strings.health.groups[groupOf(part)];
-            parts.append(heading);
-          }
-
-          const li = document.createElement('li');
-
-          const name = document.createElement('span');
-          name.className = 'part__name';
-          name.textContent = part.name;
-
-          const partState = document.createElement('span');
-          partState.className = 'part__state';
-          partState.textContent = id === 'storage'
-            ? strings.health.storageStates[part.state] ?? part.state
-            : strings.health.states[part.state] ?? part.state;
-          partState.style.color = strings.tokens.healthState[part.state] ?? MUTED_INK;
-
-          li.append(name, partState);
-
-          if (part.lastOkAt) {
-            const seen = document.createElement('span');
-            seen.className = 'part__seen';
-            seen.textContent = `${strings.health.lastOkLabel} ${hhmm.format(new Date(part.lastOkAt))}`;
-            li.append(seen);
-          }
-
-          if (part.message) {
-            const message = document.createElement('span');
-            message.className = 'part__error';
-            message.textContent = part.message;
-            li.append(message);
-          }
-
-          if (part.lastError) {
-            const error = document.createElement('span');
-            error.className = 'part__error';
-            error.textContent = part.lastError;
-            li.append(error);
-          }
-
-          parts.append(li);
-        }
-      }
+      const el = $('health-summary');
+      if (!el) return;
+      const live = liveTileStates(health);
+      const states = live ? Object.values(live.tiles) : [];
+      const summary: 'ok' | 'stale' | 'down' | 'unknown' = states.includes('down')
+        ? 'down'
+        : states.includes('stale')
+          ? 'stale'
+          : states.includes('ok')
+            ? 'ok'
+            : 'unknown';
+      el.dataset.state = summary;
+      el.style.setProperty('--state-color', strings.tokens.healthState[summary]);
+      setText('health-summary-text', strings.health.summary[summary]);
     };
 
     // ------------------------------------------------------------ charts ---

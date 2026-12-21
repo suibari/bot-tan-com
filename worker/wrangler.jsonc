@@ -1,0 +1,28 @@
+// bot-tan.com ステータス履歴 Worker（issue #9）。デプロイ手順は README.md の「ステータス履歴 Worker」を参照。
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "bot-tan-status-worker",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-01",
+  "observability": { "enabled": true },
+
+  // 毎分 /health を取得して記録する（Cron Trigger を1枠使う。無料枠はアカウント全体で5枠）。
+  "triggers": { "crons": ["* * * * *"] },
+
+  "vars": {
+    "HEALTH_URL": "https://bot-tan.suibari.com/health",
+    // 履歴 API を読めるオリジン（カンマ区切り）。ローカル開発では .dev.vars で上書きする。
+    "ALLOWED_ORIGINS": "https://bot-tan.com,https://www.bot-tan.com"
+  },
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "bot-tan-status",
+      // `npx wrangler d1 create bot-tan-status` で出た ID に置き換える（オーナー作業）。
+      // ローカル（wrangler dev / --local）ではこの値のままでも動く。
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ]
+}

@@ -12,12 +12,14 @@ const t = useTranslations(lang);
 
 /*
  * Hash links land on the current page. The memory space is intentionally an
- * English-only route, so it must never receive a locale prefix.
+ * English-only route, so it must never receive a locale prefix; the status
+ * page exists in every locale.
  */
 const sections = [
   { href: '#about', label: t.nav.about },
   { href: '#dashboard', label: t.nav.dashboard },
   { href: '/memory', label: t.nav.memory },
+  { href: localizedPath(lang, '/status/'), label: t.nav.status },
   { href: '#friends', label: t.nav.friends },
   { href: '#links', label: t.nav.links },
 ];

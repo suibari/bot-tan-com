@@ -8,7 +8,8 @@ Bluesky bot 本体は [suibari/bsky-affirmative-bot](https://github.com/suibari/
 ## 構成
 
 - **Astro 7**（`output: static`）+ **Tailwind CSS v4**
-- 1ページ縦スクロール構成。`/` が日本語、`/en/` が英語
+- トップは1ページ縦スクロール構成。`/` が日本語、`/en/` が英語、`/sv/` がスウェーデン語
+- ステータスは別ページ（`/status/`、`/en/status/`、`/sv/status/`）
 - ホスティング: **Cloudflare Pages**
 
 ```
@@ -22,10 +23,13 @@ src/
 │   ├── Doodles.astro       # 背景に漂う手描きの蝶と雲
 │   ├── SketchFrame.astro   # 手描き枠線
 │   ├── sections/           # 各セクション
-│   └── dashboard/          # リアルタイムダッシュボード
+│   ├── dashboard/          # リアルタイムダッシュボード
+│   └── status/             # ステータスページ
 └── pages/
     ├── index.astro         # ja
-    └── en/index.astro      # en
+    ├── en/index.astro      # en
+    └── status/index.astro  # ステータス（en/ と sv/ にもある）
+worker/                     # ステータス履歴を記録する Cloudflare Worker
 ```
 
 ## 開発
@@ -59,12 +63,55 @@ bot の biorhythm server から WebSocket でリアルタイムに受け取り�
 | :--- | :--- |
 | `PUBLIC_BOT_WS_URL` | `wss://bot-tan.suibari.com/ws`（dev では `ws://localhost:3000/ws`） |
 | `PUBLIC_FOLLOWER_API_URL` | フォロワー履歴を返す Cloudflare Worker |
+| `PUBLIC_HEALTH_HISTORY_API_URL` | ステータス履歴を返す Cloudflare Worker（`worker/`） |
 
 おすすめ投稿は `https://public.api.bsky.app` の公開 XRPC を直接叩いています（`@atproto/api` は入れていません）。
 
 `biorhythm_server` は WebSocket の Origin を許可リストで検査します。**新しいドメインから
 繋ぐときは、bot リポジトリ側の許可リストに追加が必要**です（`https://bot-tan.com` は対応済み）。
 許可外のオリジンはハンドシェイク時に 403 で拒否されます。
+
+## ステータス履歴 Worker（`worker/`）
+
+毎分 `https://bot-tan.suibari.com/health` を外から取得して D1 に記録し、`GET /history` で返します。
+保存するのは状態と時刻、ディスク使用率だけです（`lastError` / `message` は保存しません）。
+
+- 部品とタイルの対応、割合の数え方: `worker/src/tiles.ts`（サイト側も同じファイルを読む）
+- 色のしきい値、障害判定: `worker/src/aggregate.ts`
+- 保持期間: 生データ90日、時間別30日、日別は無期限（日付境界は JST）
+- 部品を増やすとき: `PARTS` に ID を足す（`src/i18n` の `parts` に名前が無いと型チェックで落ちる）。
+  Nagi PDS は bot-tan-core の `/health` に部品が無いため未監視。追加されたら `nagi-pds` の
+  `status` を `live` に変える
+
+### ローカルで動かす
+
+```sh
+cp worker/.dev.vars.example worker/.dev.vars
+npm run worker:migrate:local
+npm run worker:dev                                # http://localhost:8787
+curl "http://localhost:8787/__scheduled"          # cron を1回動かす
+PUBLIC_HEALTH_HISTORY_API_URL="http://localhost:8787/history" npm run dev
+npm run worker:test && npm run worker:typecheck
+```
+
+`npm run worker:seed:local` は**開発専用**です。ローカル D1 を消して作り物の履歴を入れます
+（`-- --clear` で空にするだけ）。本番の D1 には書けません。
+
+### 初回デプロイ（オーナー作業）
+
+Cron Trigger を1枠使います（無料枠はアカウント全体で5枠）。サイトより先に Worker を出してください。
+
+```sh
+npx wrangler d1 create bot-tan-status
+# 出てきた database_id を worker/wrangler.jsonc に書いてコミットする
+npx wrangler d1 migrations apply bot-tan-status --remote -c worker/wrangler.jsonc
+npx wrangler deploy -c worker/wrangler.jsonc
+# 1〜2分待って、latest が入っていることを確かめる
+curl https://bot-tan-status-worker.404-not-found-address.workers.dev/history
+```
+
+URL が上と違うときは、Cloudflare Pages の環境変数 `PUBLIC_HEALTH_HISTORY_API_URL` に
+`https://…/history` を設定して、サイトをビルドし直します。
 
 ## デプロイ（Cloudflare Pages）
 

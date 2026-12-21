@@ -1,3 +1,6 @@
+import type { HistoryResponse } from '../../worker/src/history';
+import { extractPartStates, tileStates, type PartState, type StatusTileId } from '../../worker/src/tiles';
+
 /**
  * Shape of the payload broadcast by the biorhythm server's WebSocket at
  * `/ws` (see apps/biorhythm_server/src/manager.ts in bsky-affirmative-bot).
@@ -455,4 +458,60 @@ export async function fetchPost(uri: string): Promise<RecommendedPost | null> {
     console.error('Failed to fetch post:', error);
     return null;
   }
+}
+
+// ------------------------------------------------------- status history --
+
+/**
+ * The status page's history, recorded every minute by the Cloudflare Worker in
+ * `worker/` (not by the bot itself, so a Pi or network outage still shows up).
+ * The shape is defined next to the worker that produces it.
+ */
+export type {
+  Bar as HealthHistoryBar,
+  HistoryResponse as HealthHistory,
+  IncidentView as HealthIncident,
+  TileHistory as HealthTileHistory,
+  UptimeView as HealthUptime,
+} from '../../worker/src/history';
+
+const HEALTH_HISTORY_API_URL =
+  import.meta.env.PUBLIC_HEALTH_HISTORY_API_URL ??
+  'https://bot-tan-status-worker.404-not-found-address.workers.dev/history';
+
+/** Status history from the worker. Null when it cannot be read — never a fake "all fine". */
+export async function fetchHealthHistory(): Promise<HistoryResponse | null> {
+  try {
+    const response = await fetch(HEALTH_HISTORY_API_URL);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const data = (await response.json()) as Partial<HistoryResponse>;
+    if (!Array.isArray(data.tiles) || !Array.isArray(data.days) || !Array.isArray(data.hours)) {
+      throw new Error('unexpected shape');
+    }
+    return {
+      generatedAt: data.generatedAt ?? '',
+      days: data.days,
+      hours: data.hours,
+      latest: data.latest ?? null,
+      tiles: data.tiles,
+      incidents: Array.isArray(data.incidents) ? data.incidents : [],
+    };
+  } catch (error) {
+    console.error('Failed to fetch status history:', error);
+    return null;
+  }
+}
+
+/**
+ * Regroups a live /health snapshot (old five-tile layout, probes keyed by id)
+ * into the status page's seven tiles, with the same rule the recorder uses.
+ */
+export function liveTileStates(health: HealthSnapshot | null | undefined): {
+  tiles: Record<StatusTileId, PartState>;
+  parts: Record<string, PartState>;
+} | null {
+  if (!health) return null;
+  const parts = extractPartStates(health);
+  if (Object.keys(parts).length === 0) return null;
+  return { tiles: tileStates(parts), parts };
 }
