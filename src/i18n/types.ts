@@ -278,7 +278,7 @@ export interface Dictionary {
       colocated: string;
       staleIsUp: string;
     };
-    /** Shown on a tile with no probe in /health yet (Nagi PDS). */
+    /** Shown on a tile with no live part in /health yet (none at the moment). */
     unmonitored: string;
     /** Supports {percent}. */
     diskUsage: string;

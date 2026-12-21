@@ -147,16 +147,15 @@ describe('割合の分母', () => {
 describe('取得不可の扱い', () => {
   it('取得不可は全タイル・部品を unreachable にし、down とは塗らない', () => {
     const classes = classifySample({ fetched: false, parts: {} });
-    const { pds, ...monitored } = classes.tiles;
-    expect(pds).toBe('unknown');
-    expect(Object.values(monitored).every((cls) => cls === 'unreachable')).toBe(true);
+    expect(Object.values(classes.tiles).every((cls) => cls === 'unreachable')).toBe(true);
     expect(classes.parts['bsky-bot']).toBe('unreachable');
   });
 
-  it('部品の無いタイル（Nagi PDS）は取得不可にもしない（未監視のまま）', () => {
+  it('Nagi PDS も取得不可を停止に数える。監視前の「不明」だけの日は割合に入れない', () => {
     const classes = classifySample({ fetched: false, parts: {} });
-    expect(classes.tiles.pds).toBe('unknown');
-    expect(classes.parts['nagi-pds']).toBeUndefined();
+    expect(classes.tiles.pds).toBe('unreachable');
+    expect(classes.parts['nagi-pds']).toBe('unreachable');
+    expect(tileUptime('pds', [1430, 0, 0, 10, 0])).toMatchObject({ up: 1430, total: 1440 });
     expect(tileUptime('pds', [0, 0, 0, 0, 1440]).ratio).toBeNull();
   });
 

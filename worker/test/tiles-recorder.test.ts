@@ -25,6 +25,7 @@ const health = {
       { id: 'nagi-appview-indexer', name: 'Nagi AppView indexer', group: 'nagi', state: 'ok' },
       { id: 'nagi-appview-api', name: 'Nagi AppView API', group: 'nagi', state: 'stale', lastError: 'api-1: SECRET-ERROR' },
       { id: 'bot-reply-index', name: 'botたん返信の反映', group: 'nagi', state: 'ok' },
+      { id: 'nagi-pds', name: 'Nagi PDS', group: 'nagi', state: 'ok', lastOkAt: '2026-12-21T01:58:58.935Z' },
     ],
   },
   localLlm: {
@@ -52,9 +53,9 @@ const jsonResponse = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
 describe('部品 → タイル対応', () => {
-  it('本番 /health の15部品はすべて、どこか1つのタイルに入る', () => {
+  it('本番 /health の16部品はすべて、どこか1つのタイルに入る', () => {
     const ids = Object.keys(extractPartStates(health));
-    expect(ids).toHaveLength(15);
+    expect(ids).toHaveLength(16);
     for (const id of ids) expect(partConfig(id)?.tile, id).toBeDefined();
   });
 
@@ -73,14 +74,16 @@ describe('部品 → タイル対応', () => {
       'ollama-placement': 'llm',
       'bsky-bot': 'llm',
       'nagi-bot': 'llm',
+      'nagi-pds': 'pds',
       'search-gateway': 'search',
       'search-budget': 'search',
       disk: 'storage',
     });
   });
 
-  it('Nagi PDS タイルにはいまの /health の部品が無く、状態は unknown（未監視）になる', () => {
-    expect(tileStates(extractPartStates(health)).pds).toBe('unknown');
+  it('Nagi PDS は監視中で、タイルの状態は nagi-pds 部品の状態になる', () => {
+    expect(partConfig('nagi-pds')).toMatchObject({ status: 'live', unreachableIsDown: true, staleIsUp: false });
+    expect(tileStates({ ...extractPartStates(health), 'nagi-pds': 'down' }).pds).toBe('down');
   });
 
   it('タイルの状態は、分かっている部品のうち一番悪いもの', () => {
@@ -99,7 +102,7 @@ describe('部品 → タイル対応', () => {
       appviewIndexer: 'ok',
       appviewApi: 'stale',
       llm: 'ok',
-      pds: 'unknown',
+      pds: 'ok',
       search: 'ok',
       storage: 'ok',
     });
@@ -190,10 +193,10 @@ describe('履歴 API の組み立て', () => {
     expect(res.latest).toBeNull();
   });
 
-  it('提案中の部品（nagi-pds）や旧構成の部品は、記録が無ければくわしくに出さない', () => {
+  it('監視中の部品は記録が無くてもくわしくに出し、旧構成の部品は出さない', () => {
     const res = buildHistory({ nowMinute, daily: new Map(), hourly: new Map(), latest: null, incidents: [] });
     const pds = res.tiles.find((tile) => tile.id === 'pds');
-    expect(pds?.parts).toEqual([]);
+    expect(pds?.parts.map((part) => part.id)).toEqual(['nagi-pds']);
     const indexer = res.tiles.find((tile) => tile.id === 'appviewIndexer');
     expect(indexer?.parts.map((part) => part.id)).toEqual(['nagi-appview-indexer', 'bot-reply-index']);
   });

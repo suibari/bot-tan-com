@@ -97,7 +97,7 @@ export function classifySample(sample: Pick<Sample, 'fetched' | 'parts'>): Minut
   const tiles = {} as Record<StatusTileId, MinuteClass>;
   const parts: Record<string, MinuteClass> = {};
   if (!sample.fetched) {
-    // まだ /health に部品が無いタイル（Nagi PDS）は「監視していない」ので、取得不可にもしない。
+    // live の部品が1つも無いタイルは「監視していない」ので、取得不可にもしない。
     for (const tile of STATUS_TILES) tiles[tile] = MONITORED_TILES.has(tile) ? 'unreachable' : 'unknown';
     for (const part of PARTS) if (part.status === 'live') parts[part.id] = 'unreachable';
     return { tiles, parts };

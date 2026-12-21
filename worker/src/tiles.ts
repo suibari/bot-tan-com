@@ -65,10 +65,9 @@ export const PARTS = [
   { id: 'bsky-bot', tile: 'llm', unreachableIsDown: true, staleIsUp: false, status: 'live' },
   { id: 'nagi-bot', tile: 'llm', unreachableIsDown: true, staleIsUp: false, status: 'live' },
 
-  // Nagi PDS: いまの /health には PDS 単独の部品が無い。bot-tan-core に追加されたらこの ID で拾う
-  // （ID は提案）。
-  // 追加されたら status を 'live' に変える。PDS も Pi で動くので取得不可は停止に数える想定。
-  { id: 'nagi-pds', tile: 'pds', unreachableIsDown: true, staleIsUp: false, status: 'proposed' },
+  // Nagi PDS: Nagi アカウントのデータ置き場（bot-tan-core #363 で /health に追加）。
+  // PDS も Pi で動くので取得不可は停止に数える。
+  { id: 'nagi-pds', tile: 'pds', unreachableIsDown: true, staleIsUp: false, status: 'live' },
 
   // Nagi 検索エンジン: SearXNG gateway と無料枠。無料枠切れ（stale）は翌0時に戻るので停止ではない。
   { id: 'search-gateway', tile: 'search', unreachableIsDown: false, staleIsUp: false, status: 'live' },
