@@ -7,9 +7,10 @@
  * Everything that can be known at build time is rendered here, so the page has
  * its final shape before any data arrives; the script only fills it in.
  */
-import { useTranslations, bcp47, localizedPath, BAR_LEVELS, STATUS_TILES, type Lang } from '../../i18n';
+import { useTranslations, bcp47, localizedPath, BAR_LEVELS, type Lang } from '../../i18n';
 import { PARTS, TILE_RULES } from '../../../worker/src/tiles';
 import { STATUS_PAGE_COLORS } from '../../lib/dashboardTheme';
+import { auxiliaryTilesOf, DISPLAY_TILES } from '../../lib/statusTiles';
 
 interface Props {
   lang: Lang;
@@ -23,13 +24,14 @@ const DAYS = 90;
 const SHORT_DAYS = 30;
 const HOURS = 24;
 
-const tiles = STATUS_TILES.map((id) => {
+const tiles = DISPLAY_TILES.map((id) => {
   const rule = TILE_RULES[id];
   return {
     id,
     ...s.tiles[id],
     ruleText: rule.staleIsUp ? s.uptimeRules.staleIsUp : rule.unreachableAsDown ? s.uptimeRules.colocated : s.uptimeRules.standard,
     monitored: PARTS.some((part) => part.tile === id && part.status === 'live'),
+    auxiliaries: auxiliaryTilesOf(id).map((aux) => ({ id: aux, ...s.auxiliaryTiles[aux] })),
   };
 });
 
@@ -119,6 +121,13 @@ const runtimeStrings = {
               <summary>{s.details}</summary>
               <p class="tile__rule">{tile.monitored ? tile.ruleText : s.unmonitored}</p>
               <ul class="parts" id={`tile-${tile.id}-parts`} />
+              {tile.auxiliaries.map((aux) => (
+                <section class="aux" aria-labelledby={`tile-${aux.id}-name`}>
+                  <h3 class="aux__name" id={`tile-${aux.id}-name`}>{aux.name}</h3>
+                  <p class="tile__rule">{aux.note}</p>
+                  <ul class="parts" id={`tile-${aux.id}-parts`} />
+                </section>
+              ))}
             </details>
           </article>
         ))
@@ -154,7 +163,8 @@ const runtimeStrings = {
     type HealthUptime,
   } from '../../lib/botStatus';
   import type { Dictionary } from '../../i18n';
-  import { PARTS, STATUS_TILES, type PartState, type StatusTileId } from '../../../worker/src/tiles';
+  import { DISPLAY_TILES, isAuxiliaryTile, summaryState, type DisplayTileId } from '../../lib/statusTiles';
+  import { PARTS, type PartState, type StatusTileId } from '../../../worker/src/tiles';
 
   interface RuntimeStrings {
     locale: string;
@@ -326,8 +336,7 @@ const runtimeStrings = {
       const at = live ? liveAt : (latest?.at ?? liveAt);
       const disk = live ? liveDisk : (recorded?.diskPercent ?? null);
 
-      const states = tilesNow ? Object.values(tilesNow) : [];
-      const banner = states.includes('down') ? 'down' : states.includes('stale') ? 'stale' : states.includes('ok') ? 'ok' : 'unknown';
+      const banner = summaryState(tilesNow);
       const bannerEl = $('sp-banner');
       if (bannerEl) bannerEl.dataset.state = banner;
       const bannerText = $('sp-banner-text');
@@ -335,7 +344,7 @@ const runtimeStrings = {
       const updated = $('sp-updated');
       if (updated) updated.textContent = at ? fill(s.lastUpdated, { time: stamp.format(new Date(at)) }) : '';
 
-      for (const id of STATUS_TILES) {
+      for (const id of DISPLAY_TILES) {
         const monitored = PARTS.some((part) => part.tile === id && part.status === 'live');
         const state: PartState = monitored ? (tilesNow?.[id] ?? 'unknown') : 'unknown';
         const tile = $(`tile-${id}`);
@@ -430,6 +439,13 @@ const runtimeStrings = {
         ? fill(s.incidents.minutes, { minutes })
         : fill(s.incidents.hours, { hours: Math.floor(minutes / 60), minutes: minutes % 60 });
 
+    /** Incidents keep the subject they were recorded under, auxiliary tiles included. */
+    const subjectName = (subject: HealthIncident['subject']): string => {
+      if (subject === 'fetch') return s.incidents.fetchSubject;
+      if (isAuxiliaryTile(subject)) return s.auxiliaryTiles[subject].name;
+      return s.tiles[subject as DisplayTileId]?.name ?? subject;
+    };
+
     const renderIncidents = (incidents: HealthIncident[]) => {
       const list = $('sp-incidents');
       if (!list) return;
@@ -450,8 +466,6 @@ const runtimeStrings = {
           const dot = document.createElement('span');
           dot.className = 'incident__dot';
           dot.setAttribute('aria-hidden', 'true');
-          const subject =
-            incident.subject === 'fetch' ? s.incidents.fetchSubject : s.tiles[incident.subject as StatusTileId]?.name ?? incident.subject;
           const start = new Date(incident.startedAt);
           const end = incident.endedAt ? new Date(incident.endedAt) : null;
           const sameDay = end && jstDay(incident.startedAt) === jstDay(incident.endedAt!);
@@ -460,7 +474,7 @@ const runtimeStrings = {
             : `${md(incident.startedAt)} ${hhmm.format(start)}〜`;
           const text = document.createElement('span');
           text.textContent = fill(s.incidents.line, {
-            subject,
+            subject: subjectName(incident.subject),
             kind: s.incidents.kinds[incident.kind],
             range,
             duration: durationText(incident.minutes),
@@ -877,6 +891,20 @@ const runtimeStrings = {
     padding: 0;
     display: grid;
     gap: 0.55rem;
+  }
+  .sp .aux {
+    margin-top: 0.9rem;
+    padding-top: 0.7rem;
+    border-top: 1px solid var(--sp-border);
+  }
+  .sp .aux__name {
+    margin: 0;
+    font-weight: 700;
+    font-size: 0.9rem;
+    line-height: 1.4;
+  }
+  .sp .aux .tile__rule {
+    margin: 0.1rem 0 0.4rem;
   }
   .sp .part {
     display: grid;

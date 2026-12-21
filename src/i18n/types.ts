@@ -1,4 +1,5 @@
-import { STATUS_TILES, type PartId, type StatusTileId } from '../../worker/src/tiles';
+import type { PartId } from '../../worker/src/tiles';
+import type { AuxiliaryTileId, DisplayTileId, SummaryState } from '../lib/statusTiles';
 
 export const LOCALES = ['ja', 'en', 'sv'] as const;
 export type Lang = (typeof LOCALES)[number];
@@ -6,13 +7,6 @@ export type Lang = (typeof LOCALES)[number];
 /** Bot-tan's utility-AI states, as emitted by the biorhythm server. */
 export const STATUSES = ['Sleep', 'WakeUp', 'Study', 'FreeTime', 'Relax'] as const;
 export type Status = (typeof STATUSES)[number];
-
-/**
- * The status page's tiles and probes. The mapping itself lives with the
- * history worker (worker/src/tiles.ts) so the recorder and the page can never
- * disagree about which probe belongs where.
- */
-export { STATUS_TILES, type PartId, type StatusTileId };
 
 /** Colours a history bar can take. */
 export const BAR_LEVELS = ['ok', 'stale', 'down', 'none', 'unreachable'] as const;
@@ -153,7 +147,7 @@ export interface Dictionary {
       heading: string;
       linkLabel: string;
       linkLead: string;
-      summary: Record<'ok' | 'stale' | 'down' | 'unknown', string>;
+      summary: Record<SummaryState, string>;
     };
     timeline: {
       heading: string;
@@ -256,11 +250,17 @@ export interface Dictionary {
     heading: string;
     lead: string;
     /** Banner across the top. `unknown` is shown until the first reading lands. */
-    banner: Record<'ok' | 'stale' | 'down' | 'unknown', string>;
+    banner: Record<SummaryState, string>;
     /** Supports {time}. */
     lastUpdated: string;
     legend: Record<BarLevelId, string>;
-    tiles: Record<StatusTileId, { name: string; role: string }>;
+    tiles: Record<DisplayTileId, { name: string; role: string }>;
+    /**
+     * Recorded like a tile, shown inside another tile's details. `name` is also
+     * the subject of its incidents; `note` says what it helps with and that it
+     * does not count towards the tile it sits in.
+     */
+    auxiliaryTiles: Record<AuxiliaryTileId, { name: string; note: string }>;
     parts: Record<PartId, string>;
     /** Current state of a tile or probe. */
     states: Record<HealthStateId, string>;
