@@ -21,7 +21,7 @@
       "database_name": "bot-tan-status",
       // `npx wrangler d1 create bot-tan-status` で出た ID に置き換える（オーナー作業）。
       // ローカル（wrangler dev / --local）ではこの値のままでも動く。
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "2ada3a05-936c-4e65-8b6d-8ba49a89a0ff",
       "migrations_dir": "migrations"
     }
   ]
