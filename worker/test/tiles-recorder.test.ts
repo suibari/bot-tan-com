@@ -77,6 +77,8 @@ describe('部品 → タイル対応', () => {
       'nagi-pds': 'pds',
       'search-gateway': 'search',
       'search-budget': 'search',
+      'fedi-bot': 'fedi',
+      'misskey-stream': 'fediUpstream',
       disk: 'storage',
     });
   });
@@ -103,7 +105,10 @@ describe('部品 → タイル対応', () => {
       appviewApi: 'stale',
       llm: 'ok',
       pds: 'ok',
+      // fedibot の部品はまだ本番 /health に無い。
+      fedi: 'unknown',
       search: 'ok',
+      fediUpstream: 'unknown',
       storage: 'ok',
     });
   });
@@ -240,6 +245,6 @@ describe('履歴 API の組み立て', () => {
 
   it('全タイル・部品の分類は取得できた分と取得不可の分で数が合う', () => {
     const classes = classifySample({ fetched: true, parts: extractPartStates(health) });
-    expect(Object.keys(classes.tiles)).toHaveLength(7);
+    expect(Object.keys(classes.tiles)).toHaveLength(STATUS_TILES.length);
   });
 });

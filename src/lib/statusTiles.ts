@@ -11,8 +11,12 @@ import { aggregateTileState, STATUS_TILES, type PartState, type StatusTileId } f
  * details, because they only assist it. The web search is there to look things
  * up while a reply is being written, so trouble with it must not colour the LLM
  * tile or the one-line summaries.
+ *
+ * The Misskey server fedibot talks to is upstream of us, like Bluesky is for
+ * Nagi. Its trouble is shown under fedibot, kept apart from fedibot's own
+ * state so a Misskey outage is never read as fedibot breaking.
  */
-export const AUXILIARY_TILES = { search: 'llm' } as const satisfies Partial<Record<StatusTileId, StatusTileId>>;
+export const AUXILIARY_TILES = { search: 'llm', fediUpstream: 'fedi' } as const satisfies Partial<Record<StatusTileId, StatusTileId>>;
 export type AuxiliaryTileId = keyof typeof AUXILIARY_TILES;
 export type DisplayTileId = Exclude<StatusTileId, AuxiliaryTileId>;
 

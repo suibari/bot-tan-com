@@ -83,7 +83,12 @@ bot の biorhythm server から WebSocket でリアルタイムに受け取り�
 - 保持期間: 生データ90日、時間別30日、日別は無期限（日付境界は JST）
 - 部品を増やすとき: `PARTS` に ID を足す（`src/i18n` の `parts` に名前が無いと型チェックで落ちる）。
   bot-tan-core の `/health` にまだ出ていない部品は `status` を `proposed` にしておき（未監視の扱い）、
-  出るようになったら `live` に変える。いまは Nagi PDS（`nagi-pds`）も含めて記録上の7タイルすべて監視中
+  出るようになったら `live` に変える。いまは fedibot（Misskey）の2部品（`fedi-bot` / `misskey-stream`）だけ `proposed`
+- fedibot（Misskey）は、自前の `fedi-bot`（プロセスのハートビート）を `fedi` タイルに、上流の `misskey-stream`
+  （接続先 Misskey サーバーとの接続）を補助の `fediUpstream` タイルに分けている。Misskey サーバー側の不調を
+  fedibot の故障と混同しないためで、`fediUpstream` は fedibot の「くわしく」に出し、色・割合・要約には入れない。
+  経路は既存の `/health` だけで、fedi-bot へ直接は取りに行かない（fedi-bot は loopback のみで待ち受けている）。
+  bot-tan-core 側が `/health` にこの2部品を出すようになったら `status` を `live` にする（#14）
 
 ### ローカルで動かす
 

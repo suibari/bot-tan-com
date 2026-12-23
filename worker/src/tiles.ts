@@ -18,7 +18,9 @@ export const STATUS_TILES = [
   'appviewApi',
   'llm',
   'pds',
+  'fedi',
   'search',
+  'fediUpstream',
   'storage',
 ] as const;
 export type StatusTileId = (typeof STATUS_TILES)[number];
@@ -69,6 +71,15 @@ export const PARTS = [
   // PDS も Pi で動くので取得不可は停止に数える。
   { id: 'nagi-pds', tile: 'pds', unreachableIsDown: true, staleIsUp: false, status: 'live' },
 
+  // fedibot（Misskey）: Misskey で返事やリアクションをする fedi-bot プロセス（自前）。
+  // bot-tan-core の /health にまだ無い（bot-tan-com #14 で提案）。出るようになったら live にする。
+  // bsky-bot / nagi-bot と同じく Pi で動くので、取得不可は停止に数える。
+  { id: 'fedi-bot', tile: 'fedi', unreachableIsDown: true, staleIsUp: false, status: 'proposed' },
+
+  // 上流（Misskey側）: 接続先の Misskey サーバーとのストリーミング接続。サーバー側の不調を
+  // fedi-bot 自身の故障と混同しないよう、別タイル（表示は fedi の補助）に分ける（bot-tan-core #398 と同じ考え方）。
+  { id: 'misskey-stream', tile: 'fediUpstream', unreachableIsDown: false, staleIsUp: false, status: 'proposed' },
+
   // Nagi 検索エンジン: SearXNG gateway と無料枠。無料枠切れ（stale）は翌0時に戻るので停止ではない。
   { id: 'search-gateway', tile: 'search', unreachableIsDown: false, staleIsUp: false, status: 'live' },
   { id: 'search-budget', tile: 'search', unreachableIsDown: false, staleIsUp: true, status: 'live' },
@@ -108,6 +119,8 @@ export const TILE_RULES: Record<StatusTileId, TileRule> = {
   appviewApi: { unreachableAsDown: true, staleIsUp: false },
   llm: { unreachableAsDown: true, staleIsUp: false },
   pds: { unreachableAsDown: true, staleIsUp: false },
+  fedi: { unreachableAsDown: true, staleIsUp: false },
+  fediUpstream: { unreachableAsDown: false, staleIsUp: false },
   search: { unreachableAsDown: false, staleIsUp: true },
   storage: { unreachableAsDown: false, staleIsUp: true },
 };
@@ -139,7 +152,7 @@ export function aggregateTileState(states: readonly PartState[]): PartState {
   return 'unknown';
 }
 
-/** 部品 ID → 状態 の表から、7タイルの状態を作る。 */
+/** 部品 ID → 状態 の表から、記録上の全タイル（STATUS_TILES）の状態を作る。 */
 export function tileStates(parts: Readonly<Record<string, PartState>>): Record<StatusTileId, PartState> {
   const result = {} as Record<StatusTileId, PartState>;
   for (const tile of STATUS_TILES) {

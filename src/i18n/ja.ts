@@ -230,12 +230,17 @@ export const ja: Dictionary = {
       appviewApi: { name: 'Nagi AppView API', role: '画面にデータを返す側' },
       llm: { name: 'Nagi LLM', role: 'botたんの返事を考える側' },
       pds: { name: 'Nagi PDS', role: 'Nagiアカウントのデータ置き場' },
+      fedi: { name: 'fedibot（Misskey）', role: 'Misskeyで返事やリアクションをするbotたんです' },
       storage: { name: 'ストレージ', role: '画像やデータの保存先' },
     },
     auxiliaryTiles: {
       search: {
         name: 'Nagi LLMの検索補助',
         note: 'botたんが返事を考えるときの調べものを手伝う部分です。ここの不調は、Nagi LLMの調子や割合には入れていません。検索の無料枠を使い切ると「ちょっと不調」になりますが、止まったとは数えません。',
+      },
+      fediUpstream: {
+        name: '上流（Misskey側）',
+        note: 'fedibotが接続しているMisskeyサーバー側の調子です。サーバー側の不調はfedibot自身の故障ではないため、fedibotの調子や割合には入れていません。',
       },
     },
     parts: {
@@ -253,6 +258,8 @@ export const ja: Dictionary = {
       'bsky-bot': 'Bluesky botたん',
       'nagi-bot': 'Nagi botたん',
       'nagi-pds': 'PDS',
+      'fedi-bot': 'Misskey botたん',
+      'misskey-stream': 'Misskeyサーバーとの接続',
       'search-gateway': '検索 gateway',
       'search-budget': '検索の無料枠',
       disk: 'ディスク',
