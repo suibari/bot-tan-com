@@ -233,12 +233,17 @@ export const sv: Dictionary = {
       appviewApi: { name: 'Nagi AppView API', role: 'Skickar data till appen' },
       llm: { name: 'Nagi LLM', role: 'Tänker ut Bot-tans svar' },
       pds: { name: 'Nagi PDS', role: 'Där Nagi-konton förvarar sin data' },
+      fedi: { name: 'fedibot (Misskey)', role: 'Bot-tan som svarar och reagerar på Misskey' },
       storage: { name: 'Lagring', role: 'Där bilder och data sparas' },
     },
     auxiliaryTiles: {
       search: {
         name: 'Sökhjälpen för Nagi LLM',
         note: 'Slår upp saker när Bot-tan tänker ut ett svar. Problem här räknas inte in i läget eller procenten för Nagi LLM. När den gratis sökkvoten är slut visas ”Lite skakigt”, men det räknas inte som stannat.',
+      },
+      fediUpstream: {
+        name: 'Uppströms (Misskey-sidan)',
+        note: 'Hur Misskey-servern som fedibot ansluter till mår. Problem på serversidan är inte att fedibot själv har gått sönder, så de räknas inte in i läget eller procenten för fedibot.',
       },
     },
     parts: {
@@ -256,6 +261,8 @@ export const sv: Dictionary = {
       'bsky-bot': 'Bot-tan på Bluesky',
       'nagi-bot': 'Bot-tan på Nagi',
       'nagi-pds': 'PDS',
+      'fedi-bot': 'Bot-tan på Misskey',
+      'misskey-stream': 'Anslutning till Misskey-servern',
       'search-gateway': 'Sök-gateway',
       'search-budget': 'Gratis sökkvot',
       disk: 'Disk',

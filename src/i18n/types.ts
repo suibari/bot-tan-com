@@ -278,7 +278,7 @@ export interface Dictionary {
       colocated: string;
       staleIsUp: string;
     };
-    /** Shown on a tile with no live part in /health yet (none at the moment). */
+    /** Shown on a tile with no live part in /health yet (fedibot, until bot-tan-core reports it). */
     unmonitored: string;
     /** Supports {percent}. */
     diskUsage: string;
