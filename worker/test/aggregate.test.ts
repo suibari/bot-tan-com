@@ -147,13 +147,13 @@ describe('割合の分母', () => {
 describe('取得不可の扱い', () => {
   it('取得不可は監視中の全タイル・部品を unreachable にし、down とは塗らない', () => {
     const classes = classifySample({ fetched: false, parts: {} });
-    const { fedi, fediUpstream, ...monitored } = classes.tiles;
-    expect(Object.values(monitored).every((cls) => cls === 'unreachable')).toBe(true);
+    expect(Object.values(classes.tiles).every((cls) => cls === 'unreachable')).toBe(true);
     expect(classes.parts['bsky-bot']).toBe('unreachable');
-    // fedibot はまだ /health に部品が無い（proposed）ので、取得不可にも数えない。
-    expect([fedi, fediUpstream]).toEqual(['unknown', 'unknown']);
-    expect(classes.parts).not.toHaveProperty('fedi-bot');
-    expect(classes.parts).not.toHaveProperty('misskey-stream');
+    // fedibot（Misskey）も live なので、取得不可に数える。
+    expect(classes.tiles.fedi).toBe('unreachable');
+    expect(classes.tiles.fediUpstream).toBe('unreachable');
+    expect(classes.parts['fedi-bot']).toBe('unreachable');
+    expect(classes.parts['misskey-stream']).toBe('unreachable');
   });
 
   it('Nagi PDS も取得不可を停止に数える。監視前の「不明」だけの日は割合に入れない', () => {

@@ -105,7 +105,7 @@ describe('部品 → タイル対応', () => {
       appviewApi: 'stale',
       llm: 'ok',
       pds: 'ok',
-      // fedibot の部品はまだ本番 /health に無い。
+      // この fixture は fedibot の部品が /health に出る前（2026-12-21）の形なので、fedi は不明。
       fedi: 'unknown',
       search: 'ok',
       fediUpstream: 'unknown',

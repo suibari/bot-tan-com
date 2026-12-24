@@ -17,8 +17,8 @@ export const STATUS_TILES = [
   'appviewIndexer',
   'appviewApi',
   'llm',
-  'pds',
   'fedi',
+  'pds',
   'search',
   'fediUpstream',
   'storage',
@@ -67,18 +67,18 @@ export const PARTS = [
   { id: 'bsky-bot', tile: 'llm', unreachableIsDown: true, staleIsUp: false, status: 'live' },
   { id: 'nagi-bot', tile: 'llm', unreachableIsDown: true, staleIsUp: false, status: 'live' },
 
-  // Nagi PDS: Nagi アカウントのデータ置き場（bot-tan-core #363 で /health に追加）。
-  // PDS も Pi で動くので取得不可は停止に数える。
-  { id: 'nagi-pds', tile: 'pds', unreachableIsDown: true, staleIsUp: false, status: 'live' },
-
   // fedibot（Misskey）: Misskey で返事やリアクションをする fedi-bot プロセス（自前）。
-  // bot-tan-core の /health にまだ無い（bot-tan-com #14 で提案）。出るようになったら live にする。
+  // bot-tan-core の /health に出ている（bot-tan-com #14 で提案）。表示は Nagi LLM の真下。
   // bsky-bot / nagi-bot と同じく Pi で動くので、取得不可は停止に数える。
-  { id: 'fedi-bot', tile: 'fedi', unreachableIsDown: true, staleIsUp: false, status: 'proposed' },
+  { id: 'fedi-bot', tile: 'fedi', unreachableIsDown: true, staleIsUp: false, status: 'live' },
 
   // 上流（Misskey側）: 接続先の Misskey サーバーとのストリーミング接続。サーバー側の不調を
   // fedi-bot 自身の故障と混同しないよう、別タイル（表示は fedi の補助）に分ける（bot-tan-core #398 と同じ考え方）。
-  { id: 'misskey-stream', tile: 'fediUpstream', unreachableIsDown: false, staleIsUp: false, status: 'proposed' },
+  { id: 'misskey-stream', tile: 'fediUpstream', unreachableIsDown: false, staleIsUp: false, status: 'live' },
+
+  // Nagi PDS: Nagi アカウントのデータ置き場（bot-tan-core #363 で /health に追加）。
+  // PDS も Pi で動くので取得不可は停止に数える。
+  { id: 'nagi-pds', tile: 'pds', unreachableIsDown: true, staleIsUp: false, status: 'live' },
 
   // Nagi 検索エンジン: SearXNG gateway と無料枠。無料枠切れ（stale）は翌0時に戻るので停止ではない。
   { id: 'search-gateway', tile: 'search', unreachableIsDown: false, staleIsUp: false, status: 'live' },
@@ -118,8 +118,8 @@ export const TILE_RULES: Record<StatusTileId, TileRule> = {
   appviewIndexer: { unreachableAsDown: true, staleIsUp: false },
   appviewApi: { unreachableAsDown: true, staleIsUp: false },
   llm: { unreachableAsDown: true, staleIsUp: false },
-  pds: { unreachableAsDown: true, staleIsUp: false },
   fedi: { unreachableAsDown: true, staleIsUp: false },
+  pds: { unreachableAsDown: true, staleIsUp: false },
   fediUpstream: { unreachableAsDown: false, staleIsUp: false },
   search: { unreachableAsDown: false, staleIsUp: true },
   storage: { unreachableAsDown: false, staleIsUp: true },
