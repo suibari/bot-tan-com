@@ -1,4 +1,4 @@
-import type { PartId } from '../../worker/src/tiles';
+import type { PartId, RetiredTileId } from '../../worker/src/tiles';
 import type { AuxiliaryTileId, DisplayTileId, SummaryState } from '../lib/statusTiles';
 
 export const LOCALES = ['ja', 'en', 'sv'] as const;
@@ -278,7 +278,7 @@ export interface Dictionary {
       colocated: string;
       staleIsUp: string;
     };
-    /** Shown on a tile with no live part in /health yet (fedibot, until bot-tan-core reports it). */
+    /** Shown on a tile with no live part in /health yet. */
     unmonitored: string;
     /** Supports {percent}. */
     diskUsage: string;
@@ -299,6 +299,8 @@ export interface Dictionary {
       kinds: Record<IncidentKindId, string>;
       /** Subject used for recorder outages. */
       fetchSubject: string;
+      /** Tiles no longer recorded on their own; old incidents still carry these subjects. */
+      retiredSubjects: Record<RetiredTileId, string>;
       /** Supports {subject}, {kind}, {range}, {duration}, {status}. */
       line: string;
       ongoing: string;

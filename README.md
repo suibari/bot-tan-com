@@ -83,14 +83,19 @@ bot の biorhythm server から WebSocket でリアルタイムに受け取り�
 - 保持期間: 生データ90日、時間別30日、日別は無期限（日付境界は JST）
 - 部品を増やすとき: `PARTS` に ID を足す（`src/i18n` の `parts` に名前が無いと型チェックで落ちる）。
   bot-tan-core の `/health` にまだ出ていない部品は `status` を `proposed` にしておき（未監視の扱い）、
-  出るようになったら `live` に変える。いまは `proposed` の部品は無い（fedibot の2部品も `live`）
-- 表示順は `STATUS_TILES` の並び。fedibot（`fedi`）は Nagi LLM（`llm`）の真下、Nagi PDS（`pds`）の前に置いている。
-  記録（D1）は部品 ID・タイル ID をキーにしているので、並びを変えても過去の記録や集計は変わらない
-- fedibot（Misskey）は、自前の `fedi-bot`（プロセスのハートビート）を `fedi` タイルに、上流の `misskey-stream`
-  （接続先 Misskey サーバーとの接続）を補助の `fediUpstream` タイルに分けている。Misskey サーバー側の不調を
-  fedibot の故障と混同しないためで、`fediUpstream` は fedibot の「くわしく」に出し、色・割合・要約には入れない。
-  経路は既存の `/health` だけで、fedi-bot へ直接は取りに行かない（fedi-bot は loopback のみで待ち受けている）。
-  bot-tan-core 側の `/health` にこの2部品が出るようになったので `live` にしている。履歴は Worker を更新した時点から付く
+  出るようになったら `live` に変える。いまは `proposed` の部品は無い（`fedi-bot` / `misskey-stream` も `live`）
+- 表示順は `STATUS_TILES` と `PARTS` の並び。記録（D1）は部品 ID・タイル ID をキーにしているので、
+  並びを変えても過去の記録や集計は変わらない
+- Nagi LLM（`llm`）のカードには、Ollama の2部品に続けて botたん3つを
+  Bluesky botたん（`bsky-bot`）→ Nagi botたん（`nagi-bot`）→ Fediverse botたん（`fedi-bot`）の順に並べている。
+  3つとも自前のプロセスで Pi で動くので、同じ数え方（取得不可は停止に数える）で Nagi LLM の調子・割合に入る
+- Fediverse botたんが接続する Misskey サーバーとの接続（`misskey-stream`）は、上流として補助の `fediUpstream`
+  タイルに分けている。Misskey サーバー側の不調を botたん自身の故障と混同しないためで、表示は Nagi LLM の
+  「くわしく」（検索補助の下）に出し、Nagi LLM の色・割合・上部の要約には入れない。
+  経路は既存の `/health` だけで、fedi-bot へ直接は取りに行かない（fedi-bot は loopback のみで待ち受けている）
+- 以前（bot-tan-com #16）は `fedi-bot` を独立した `fedi` タイルにしていた。`fedi` はいまは記録しないタイル
+  （`RETIRED_TILES`）で、D1 に残った `t.fedi` は読まない。`fedi` の障害行が残っていれば名前だけ出し、
+  開いたままの区間は次の cron で閉じる。部品 `fedi-bot` の記録は部品 ID のままなので続いている
 
 ### ローカルで動かす
 

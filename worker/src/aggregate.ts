@@ -3,12 +3,14 @@
  */
 import {
   PARTS,
+  RETIRED_TILES,
   STATUS_TILES,
   TILE_RULES,
   partConfig,
   partRule,
   tileStates,
   type PartState,
+  type RetiredTileId,
   type StatusTileId,
   type TileRule,
 } from './tiles';
@@ -222,8 +224,8 @@ export function partUptime(partId: string, counts: Counts): Uptime {
 
 // ------------------------------------------------------------ incidents --
 
-/** 障害一覧の対象。タイル、または取得不可（fetch）。 */
-export type IncidentSubject = StatusTileId | 'fetch';
+/** 障害一覧の対象。タイル、または取得不可（fetch）。記録しなくなったタイルも古い行に残る。 */
+export type IncidentSubject = StatusTileId | RetiredTileId | 'fetch';
 export type IncidentKind = 'down' | 'stale' | 'unreachable';
 
 /** 障害として数える継続時間（分）。 */
@@ -290,6 +292,15 @@ export function advanceRuns(
 ): { state: RunState; actions: IncidentAction[] } {
   const state: RunState = { ...prev };
   const actions: IncidentAction[] = [];
+
+  // 記録しなくなったタイル（RETIRED_TILES）の区間はもう観測されないので、ここで閉じる。
+  // 開いたままの障害が「継続中」と出続けないように。
+  for (const subject of RETIRED_TILES) {
+    const run = state[subject];
+    if (!run) continue;
+    if (run.incident) actions.push({ type: 'close', subject, started: run.since, ended: minute });
+    delete state[subject];
+  }
 
   for (const [subject, obs] of Object.entries(observations) as [IncidentSubject, Observation][]) {
     const run = state[subject];

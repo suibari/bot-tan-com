@@ -230,7 +230,6 @@ export const ja: Dictionary = {
       appviewApi: { name: 'Nagi AppView API', role: '画面にデータを返す側' },
       llm: { name: 'Nagi LLM', role: 'botたんの返事を考える側' },
       pds: { name: 'Nagi PDS', role: 'Nagiアカウントのデータ置き場' },
-      fedi: { name: 'fedibot（Misskey）', role: 'Misskeyで返事やリアクションをするbotたんです' },
       storage: { name: 'ストレージ', role: '画像やデータの保存先' },
     },
     auxiliaryTiles: {
@@ -240,7 +239,7 @@ export const ja: Dictionary = {
       },
       fediUpstream: {
         name: '上流（Misskey側）',
-        note: 'fedibotが接続しているMisskeyサーバー側の調子です。サーバー側の不調はfedibot自身の故障ではないため、fedibotの調子や割合には入れていません。',
+        note: 'Fediverse botたんが接続しているMisskeyサーバー側の調子です。サーバー側の不調はFediverse botたん自身の故障ではないため、Nagi LLMの調子や割合には入れていません。',
       },
     },
     parts: {
@@ -258,7 +257,7 @@ export const ja: Dictionary = {
       'bsky-bot': 'Bluesky botたん',
       'nagi-bot': 'Nagi botたん',
       'nagi-pds': 'PDS',
-      'fedi-bot': 'Misskey botたん',
+      'fedi-bot': 'Fediverse botたん',
       'misskey-stream': 'Misskeyサーバーとの接続',
       'search-gateway': '検索 gateway',
       'search-budget': '検索の無料枠',
@@ -304,6 +303,7 @@ export const ja: Dictionary = {
         unreachable: 'が取得不可だった',
       },
       fetchSubject: '状態の記録',
+      retiredSubjects: { fedi: 'fedibot（Misskey）' },
       line: '{subject}{kind} {range}（{duration}）・{status}',
       ongoing: '継続中',
       resolved: '復旧済み',

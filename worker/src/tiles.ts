@@ -17,13 +17,24 @@ export const STATUS_TILES = [
   'appviewIndexer',
   'appviewApi',
   'llm',
-  'fedi',
   'pds',
   'search',
   'fediUpstream',
   'storage',
 ] as const;
 export type StatusTileId = (typeof STATUS_TILES)[number];
+
+/**
+ * 以前は記録していたが、いまは記録しないタイル。D1 の daily / hourly の t[...] や incidents の
+ * subject に古い記録が残るので、名前だけ覚えておく（集計・表示には使わない）。
+ * - fedi: fedibot（Misskey）の独立タイル（bot-tan-com #16）。fedi-bot 部品は Nagi LLM（llm）に移した。
+ */
+export const RETIRED_TILES = ['fedi'] as const;
+export type RetiredTileId = (typeof RETIRED_TILES)[number];
+
+export function isRetiredTile(id: string): id is RetiredTileId {
+  return (RETIRED_TILES as readonly string[]).includes(id);
+}
 
 export interface PartConfig {
   id: string;
@@ -62,18 +73,19 @@ export const PARTS = [
   { id: 'nagi-appview-api', tile: 'appviewApi', unreachableIsDown: true, staleIsUp: false, status: 'live' },
 
   // Nagi LLM: botたんの返事を考える側。Ollama と、返事を組み立てて投稿する bot プロセス。
+  // botたん3つ（Bluesky / Nagi / Fediverse）はこの順に並べる。どれも Pi で動くので取得不可は停止に数える。
   { id: 'ollama-api', tile: 'llm', unreachableIsDown: false, staleIsUp: false, status: 'live' },
   { id: 'ollama-placement', tile: 'llm', unreachableIsDown: false, staleIsUp: false, status: 'live' },
   { id: 'bsky-bot', tile: 'llm', unreachableIsDown: true, staleIsUp: false, status: 'live' },
   { id: 'nagi-bot', tile: 'llm', unreachableIsDown: true, staleIsUp: false, status: 'live' },
-
-  // fedibot（Misskey）: Misskey で返事やリアクションをする fedi-bot プロセス（自前）。
-  // bot-tan-core の /health に出ている（bot-tan-com #14 で提案）。表示は Nagi LLM の真下。
-  // bsky-bot / nagi-bot と同じく Pi で動くので、取得不可は停止に数える。
-  { id: 'fedi-bot', tile: 'fedi', unreachableIsDown: true, staleIsUp: false, status: 'live' },
+  // Fediverse botたん: Misskey で返事やリアクションをする fedi-bot プロセス（自前）。
+  // bot-tan-com #16 では独立タイル（fedi）だったが、bsky-bot / nagi-bot と同じ並びにするため llm に移した。
+  // 部品の記録（p['fedi-bot']）は部品 ID のままなので、部品の割合・バーは続いている。
+  { id: 'fedi-bot', tile: 'llm', unreachableIsDown: true, staleIsUp: false, status: 'live' },
 
   // 上流（Misskey側）: 接続先の Misskey サーバーとのストリーミング接続。サーバー側の不調を
-  // fedi-bot 自身の故障と混同しないよう、別タイル（表示は fedi の補助）に分ける（bot-tan-core #398 と同じ考え方）。
+  // fedi-bot 自身の故障と混同しないよう、別タイル（表示は Nagi LLM の補助）に分ける（bot-tan-core #398 と同じ考え方）。
+  // llm には入れないので、Nagi LLM の調子・割合・要約には入らない。
   { id: 'misskey-stream', tile: 'fediUpstream', unreachableIsDown: false, staleIsUp: false, status: 'live' },
 
   // Nagi PDS: Nagi アカウントのデータ置き場（bot-tan-core #363 で /health に追加）。
@@ -118,7 +130,6 @@ export const TILE_RULES: Record<StatusTileId, TileRule> = {
   appviewIndexer: { unreachableAsDown: true, staleIsUp: false },
   appviewApi: { unreachableAsDown: true, staleIsUp: false },
   llm: { unreachableAsDown: true, staleIsUp: false },
-  fedi: { unreachableAsDown: true, staleIsUp: false },
   pds: { unreachableAsDown: true, staleIsUp: false },
   fediUpstream: { unreachableAsDown: false, staleIsUp: false },
   search: { unreachableAsDown: false, staleIsUp: true },

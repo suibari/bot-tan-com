@@ -12,11 +12,13 @@ import { aggregateTileState, STATUS_TILES, type PartState, type StatusTileId } f
  * up while a reply is being written, so trouble with it must not colour the LLM
  * tile or the one-line summaries.
  *
- * The Misskey server fedibot talks to is upstream of us, like Bluesky is for
- * Nagi. Its trouble is shown under fedibot, kept apart from fedibot's own
- * state so a Misskey outage is never read as fedibot breaking.
+ * The Misskey server Bot-tan on the Fediverse (fedi-bot, one of the three
+ * Bot-tan parts of the LLM tile) talks to is upstream of us, like Bluesky is
+ * for Nagi. Its trouble is shown inside the LLM tile's details, kept apart
+ * from the tile's own state so a Misskey outage is never read as Bot-tan
+ * breaking.
  */
-export const AUXILIARY_TILES = { search: 'llm', fediUpstream: 'fedi' } as const satisfies Partial<Record<StatusTileId, StatusTileId>>;
+export const AUXILIARY_TILES = { search: 'llm', fediUpstream: 'llm' } as const satisfies Partial<Record<StatusTileId, StatusTileId>>;
 export type AuxiliaryTileId = keyof typeof AUXILIARY_TILES;
 export type DisplayTileId = Exclude<StatusTileId, AuxiliaryTileId>;
 

@@ -77,7 +77,7 @@ describe('部品 → タイル対応', () => {
       'nagi-pds': 'pds',
       'search-gateway': 'search',
       'search-budget': 'search',
-      'fedi-bot': 'fedi',
+      'fedi-bot': 'llm',
       'misskey-stream': 'fediUpstream',
       disk: 'storage',
     });
@@ -105,9 +105,8 @@ describe('部品 → タイル対応', () => {
       appviewApi: 'stale',
       llm: 'ok',
       pds: 'ok',
-      // この fixture は fedibot の部品が /health に出る前（2026-12-21）の形なので、fedi は不明。
-      fedi: 'unknown',
       search: 'ok',
+      // この fixture は fedi の部品が /health に出る前（2026-12-21）の形なので、上流（Misskey側）は不明。
       fediUpstream: 'unknown',
       storage: 'ok',
     });

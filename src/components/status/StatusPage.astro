@@ -164,7 +164,7 @@ const runtimeStrings = {
   } from '../../lib/botStatus';
   import type { Dictionary } from '../../i18n';
   import { DISPLAY_TILES, isAuxiliaryTile, summaryState, type DisplayTileId } from '../../lib/statusTiles';
-  import { PARTS, type PartState, type StatusTileId } from '../../../worker/src/tiles';
+  import { isRetiredTile, PARTS, type PartState, type StatusTileId } from '../../../worker/src/tiles';
 
   interface RuntimeStrings {
     locale: string;
@@ -443,6 +443,7 @@ const runtimeStrings = {
     const subjectName = (subject: HealthIncident['subject']): string => {
       if (subject === 'fetch') return s.incidents.fetchSubject;
       if (isAuxiliaryTile(subject)) return s.auxiliaryTiles[subject].name;
+      if (isRetiredTile(subject)) return s.incidents.retiredSubjects[subject];
       return s.tiles[subject as DisplayTileId]?.name ?? subject;
     };
 
