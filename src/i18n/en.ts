@@ -233,6 +233,7 @@ export const en: Dictionary = {
       appviewApi: { name: 'Nagi AppView API', role: 'Serves the data the app shows' },
       llm: { name: 'Nagi LLM', role: 'Thinks up Bot-tan’s replies' },
       pds: { name: 'Nagi PDS', role: 'Where Nagi accounts keep their data' },
+      frontend: { name: 'Nagi Frontend', role: 'Delivers the app and its share images' },
       storage: { name: 'Storage', role: 'Where images and data are kept' },
     },
     auxiliaryTiles: {
@@ -260,6 +261,8 @@ export const en: Dictionary = {
       'bsky-bot': 'Bot-tan on Bluesky',
       'nagi-bot': 'Bot-tan on Nagi',
       'nagi-pds': 'PDS',
+      'nagi-client': 'App delivery',
+      'nagi-og': 'Share images (OG)',
       'fedi-bot': 'Bot-tan on the Fediverse',
       'misskey-stream': 'Connection to the Misskey server',
       'search-gateway': 'Search gateway',
@@ -285,6 +288,8 @@ export const en: Dictionary = {
         'The percentage is the share of time this was fine. Part of this runs on Bot-tan’s own server, so time we could not check counts as stopped.',
       staleIsUp:
         'The percentage is the share of time this was not stopped. “A little off” (a disk-space warning) does not count as stopped. Time we could not check is left out.',
+      probe:
+        'The percentage is the share of time this was not stopped. Every minute we open the Nagi app and its share-image service from the outside. Time the app could not be opened counts as stopped. If share images (OG) stop, link cards just fall back to the default image and Nagi still works, so this card shows “A little off” and does not count it as stopped (the part’s own row still records it as stopped).',
     },
     unmonitored: 'This part is not being recorded yet (monitoring is still being set up).',
     diskUsage: '{percent}% used',

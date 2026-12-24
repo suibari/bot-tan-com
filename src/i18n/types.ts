@@ -277,6 +277,8 @@ export interface Dictionary {
       standard: string;
       colocated: string;
       staleIsUp: string;
+      /** Tiles the recorder checks from outside itself (Nagi Frontend). */
+      probe: string;
     };
     /** Shown on a tile with no live part in /health yet. */
     unmonitored: string;

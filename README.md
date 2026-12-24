@@ -73,7 +73,7 @@ bot の biorhythm server から WebSocket でリアルタイムに受け取り�
 
 ## ステータス履歴 Worker（`worker/`）
 
-毎分 `https://bot-tan.suibari.com/health` を外から取得して D1 に記録し、`GET /history` で返します。
+毎分 `https://bot-tan.suibari.com/health` を外から取得し、Nagi Frontend の URL を外から確認して D1 に記録し、`GET /history` で返します。
 保存するのは状態と時刻、ディスク使用率だけです（`lastError` / `message` は保存しません）。
 
 - 部品とタイルの対応、割合の数え方: `worker/src/tiles.ts`（サイト側も同じファイルを読む）
@@ -96,6 +96,13 @@ bot の biorhythm server から WebSocket でリアルタイムに受け取り�
 - 以前（bot-tan-com #16）は `fedi-bot` を独立した `fedi` タイルにしていた。`fedi` はいまは記録しないタイル
   （`RETIRED_TILES`）で、D1 に残った `t.fedi` は読まない。`fedi` の障害行が残っていれば名前だけ出し、
   開いたままの区間は次の cron で閉じる。部品 `fedi-bot` の記録は部品 ID のままなので続いている
+- Nagi Frontend（`frontend`）は `/health` ではなく、Worker が毎分自分で URL を外から確認する（`worker/src/probes.ts`、
+  部品は `source: 'probe'`）。クライアント配信 `nagi-client`（`https://nagi.suibari.com/` が 2xx なら ok）と、
+  共有画像 `nagi-og`（`https://nagi-og.suibari.com/healthz` の本文が `ok` なら ok）。失敗したら5秒後に1回だけ再試行し、
+  それでも駄目なら down（取得不可ではない）。`/health` が取れない分も記録し、WebSocket のリアルタイム表示には出ないので
+  現在の状態は Worker の最新の記録から出す。`nagi-og` は `tileCap: 'stale'` で、止まっても部品の行は「止まってた」、
+  タイルと上部の要約は「ちょっと不調」まで。タイルの割合は stale を正常側に数える（`nagi-client` は ok / down しか
+  返さないので、タイルの stale は OG 由来だけ）。OG の描画内容の点検はここではしない
 
 ### ローカルで動かす
 

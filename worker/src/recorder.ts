@@ -12,7 +12,7 @@ import {
   type RunState,
   type Sample,
 } from './aggregate';
-import { extractDiskPercent, extractPartStates } from './tiles';
+import { extractDiskPercent, extractPartStates, type PartState } from './tiles';
 
 export const FETCH_TIMEOUT_MS = 10_000;
 export const RETRY_DELAY_MS = 5_000;
@@ -53,6 +53,14 @@ export async function fetchSample(url: string, minute: number, deps: FetchDeps):
   return { minute, fetched: true, parts: extractPartStates(body), diskPercent: extractDiskPercent(body) };
 }
 
+/**
+ * /health の結果に、Worker 自身の外形監視（probes.ts）の結果を足す。
+ * /health が取れなかった分（fetched=false）も、外形監視の部品だけは状態が入る。
+ */
+export function withProbes(sample: Sample, probes: Readonly<Record<string, PartState>>): Sample {
+  return { ...sample, parts: { ...sample.parts, ...probes } };
+}
+
 export interface MinutePlan {
   daily: BucketCounts;
   hourly: BucketCounts;
@@ -79,7 +87,11 @@ export function planMinute(input: {
   };
 }
 
-/** samples に入れる値。lastError / message などはここに来る前に落ちている。 */
+/**
+ * samples に入れる値。lastError / message などはここに来る前に落ちている。
+ * /health が取れなかった分でも、外形監視の部品があれば parts に入れる（無ければ NULL）。
+ */
 export function sampleRow(sample: Sample): [number, number, string | null, number | null] {
-  return [sample.minute, sample.fetched ? 1 : 0, sample.fetched ? JSON.stringify(sample.parts) : null, sample.diskPercent];
+  const hasParts = sample.fetched || Object.keys(sample.parts).length > 0;
+  return [sample.minute, sample.fetched ? 1 : 0, hasParts ? JSON.stringify(sample.parts) : null, sample.diskPercent];
 }

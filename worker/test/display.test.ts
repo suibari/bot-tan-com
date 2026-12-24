@@ -15,9 +15,9 @@ const searchTrouble: [string, Record<string, PartState>, PartState][] = [
 ];
 
 describe('サイトでの見せ方（記録側は変えない）', () => {
-  it('独立したカードは補助を除く6枚で、検索と上流（Misskey側）は Nagi LLM の中に入る', () => {
+  it('独立したカードは補助を除く7枚で、検索と上流（Misskey側）は Nagi LLM の中に入る', () => {
     // fedibot の独立カードは無い（Fediverse botたんは Nagi LLM の部品）。
-    expect(DISPLAY_TILES).toEqual(['upstream', 'appviewIndexer', 'appviewApi', 'llm', 'pds', 'storage']);
+    expect(DISPLAY_TILES).toEqual(['upstream', 'appviewIndexer', 'appviewApi', 'llm', 'pds', 'frontend', 'storage']);
     expect(auxiliaryTilesOf('llm')).toEqual(['search', 'fediUpstream']);
     for (const id of DISPLAY_TILES) if (id !== 'llm') expect(auxiliaryTilesOf(id)).toEqual([]);
   });

@@ -233,6 +233,7 @@ export const sv: Dictionary = {
       appviewApi: { name: 'Nagi AppView API', role: 'Skickar data till appen' },
       llm: { name: 'Nagi LLM', role: 'Tänker ut Bot-tans svar' },
       pds: { name: 'Nagi PDS', role: 'Där Nagi-konton förvarar sin data' },
+      frontend: { name: 'Nagi Frontend', role: 'Levererar appen och delningsbilderna' },
       storage: { name: 'Lagring', role: 'Där bilder och data sparas' },
     },
     auxiliaryTiles: {
@@ -260,6 +261,8 @@ export const sv: Dictionary = {
       'bsky-bot': 'Bot-tan på Bluesky',
       'nagi-bot': 'Bot-tan på Nagi',
       'nagi-pds': 'PDS',
+      'nagi-client': 'Leverans av appen',
+      'nagi-og': 'Delningsbilder (OG)',
       'fedi-bot': 'Bot-tan på Fediverse',
       'misskey-stream': 'Anslutning till Misskey-servern',
       'search-gateway': 'Sök-gateway',
@@ -285,6 +288,8 @@ export const sv: Dictionary = {
         'Procenten är andelen tid det var okej. En del av detta körs på Bot-tans egen server, så tid vi inte kunde kontrollera räknas som stannat.',
       staleIsUp:
         'Procenten är andelen tid det inte hade stannat. ”Lite skakigt” (varning om diskutrymme) räknas inte som stannat. Tid vi inte kunde kontrollera räknas inte.',
+      probe:
+        'Procenten är andelen tid det inte hade stannat. Varje minut öppnar vi Nagi-appen och tjänsten för delningsbilder utifrån. Tid då appen inte gick att öppna räknas som stannat. Om delningsbilderna (OG) stannar visar länkkorten bara standardbilden och Nagi fungerar ändå, så det här kortet visar ”Lite skakigt” och räknar det inte som stannat (delens egen rad registrerar det ändå som stannat).',
     },
     unmonitored: 'Den här delen registreras inte än (övervakningen förbereds).',
     diskUsage: '{percent}% använt',

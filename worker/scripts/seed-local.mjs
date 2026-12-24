@@ -69,6 +69,9 @@ if (!clearOnly) {
   add(55, 400, 30, (p) => (p['ollama-placement'] = 'stale'));
   add(61, 900, 14, (p) => (p['search-gateway'] = 'down'));
   add(1, 1290, 3, (p) => (p['nagi-appview-api'] = 'stale'));
+  // Nagi Frontend（外形監視）: OG が数時間止まる（タイルは「ちょっと不調」まで）、クライアント配信が少し止まる。
+  add(4, 480, 180, (p) => (p['nagi-og'] = 'down'));
+  add(8, 1100, 12, (p) => (p['nagi-client'] = 'down'));
   // 検索の無料枠切れ（stale、停止ではない）を数日
   for (const day of [2, 5, 15, 26, 38]) add(day, 1200, 120, (p) => (p['search-budget'] = 'stale'));
   // ランダムな1分だけの揺れ（障害にはならない）
@@ -95,7 +98,11 @@ if (!clearOnly) {
         if (event.apply(parts) === 'unreachable') fetched = false;
       }
     }
-    const sample = { minute, fetched, parts: fetched ? parts : {}, diskPercent: fetched ? 37.5 : null };
+    // /health が取れない分も、外形監視（probe）の部品は Worker が自分で確認できている。
+    const probeParts = Object.fromEntries(
+      lib.PARTS.filter((p) => p.source === 'probe').map((p) => [p.id, parts[p.id]]),
+    );
+    const sample = { minute, fetched, parts: fetched ? parts : probeParts, diskPercent: fetched ? 37.5 : null };
     const day = lib.jstDayKey(minute);
     const hour = lib.unixHour(minute);
     const plan = lib.planMinute({

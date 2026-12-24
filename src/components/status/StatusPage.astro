@@ -8,7 +8,7 @@
  * its final shape before any data arrives; the script only fills it in.
  */
 import { useTranslations, bcp47, localizedPath, BAR_LEVELS, type Lang } from '../../i18n';
-import { PARTS, TILE_RULES } from '../../../worker/src/tiles';
+import { isProbeTile, PARTS, TILE_RULES } from '../../../worker/src/tiles';
 import { STATUS_PAGE_COLORS } from '../../lib/dashboardTheme';
 import { auxiliaryTilesOf, DISPLAY_TILES } from '../../lib/statusTiles';
 
@@ -29,7 +29,7 @@ const tiles = DISPLAY_TILES.map((id) => {
   return {
     id,
     ...s.tiles[id],
-    ruleText: rule.staleIsUp ? s.uptimeRules.staleIsUp : rule.unreachableAsDown ? s.uptimeRules.colocated : s.uptimeRules.standard,
+    ruleText: isProbeTile(id) ? s.uptimeRules.probe : rule.staleIsUp ? s.uptimeRules.staleIsUp : rule.unreachableAsDown ? s.uptimeRules.colocated : s.uptimeRules.standard,
     monitored: PARTS.some((part) => part.tile === id && part.status === 'live'),
     auxiliaries: auxiliaryTilesOf(id).map((aux) => ({ id: aux, ...s.auxiliaryTiles[aux] })),
   };
@@ -164,7 +164,7 @@ const runtimeStrings = {
   } from '../../lib/botStatus';
   import type { Dictionary } from '../../i18n';
   import { DISPLAY_TILES, isAuxiliaryTile, summaryState, type DisplayTileId } from '../../lib/statusTiles';
-  import { isRetiredTile, PARTS, type PartState, type StatusTileId } from '../../../worker/src/tiles';
+  import { isProbeTile, isRetiredTile, PARTS, PROBE_TILES, type PartState, type StatusTileId } from '../../../worker/src/tiles';
 
   interface RuntimeStrings {
     locale: string;
@@ -330,12 +330,21 @@ const runtimeStrings = {
       const latestAge = latest
         ? Date.parse(history!.generatedAt) - Date.parse(latest.at) + (Date.now() - historyLoadedAt)
         : Infinity;
-      const recorded = latest?.fetched && latestAge < CURRENT_FOR_MS ? latest : null;
-      const tilesNow = live ? liveTiles : (recorded?.tiles ?? null);
-      const partsNow = live ? liveParts : (recorded?.parts ?? {});
+      const fresh = latest && latestAge < CURRENT_FOR_MS ? latest : null;
+      const recorded = fresh?.fetched ? fresh : null;
+      const baseTiles = live ? liveTiles : (recorded?.tiles ?? null);
+      // Nagi Frontend is checked by the recorder itself, not reported over the socket,
+      // so its tiles and parts always come from the latest recorded minute.
+      const probeTiles = Object.fromEntries(PROBE_TILES.map((id) => [id, fresh?.tiles[id] ?? 'unknown']));
+      const probeParts = Object.fromEntries(
+        PARTS.filter((part) => isProbeTile(part.tile) && fresh?.parts[part.id]).map((part) => [part.id, fresh!.parts[part.id]!]),
+      );
+      const tilesNow = baseTiles ? { ...baseTiles, ...probeTiles } : null;
+      const partsNow = { ...(live ? liveParts : (recorded?.parts ?? {})), ...probeParts };
       const at = live ? liveAt : (latest?.at ?? liveAt);
       const disk = live ? liveDisk : (recorded?.diskPercent ?? null);
 
+      // Without /health the summary stays unknown, even if Nagi Frontend alone is known.
       const banner = summaryState(tilesNow);
       const bannerEl = $('sp-banner');
       if (bannerEl) bannerEl.dataset.state = banner;
@@ -346,7 +355,11 @@ const runtimeStrings = {
 
       for (const id of DISPLAY_TILES) {
         const monitored = PARTS.some((part) => part.tile === id && part.status === 'live');
-        const state: PartState = monitored ? (tilesNow?.[id] ?? 'unknown') : 'unknown';
+        const state: PartState = !monitored
+          ? 'unknown'
+          : isProbeTile(id)
+            ? ((probeTiles[id] as PartState | undefined) ?? 'unknown')
+            : (tilesNow?.[id] ?? 'unknown');
         const tile = $(`tile-${id}`);
         if (tile) tile.dataset.state = monitored ? state : 'unmonitored';
         const now = $(`tile-${id}-now`);

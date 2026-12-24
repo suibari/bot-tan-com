@@ -230,6 +230,7 @@ export const ja: Dictionary = {
       appviewApi: { name: 'Nagi AppView API', role: '画面にデータを返す側' },
       llm: { name: 'Nagi LLM', role: 'botたんの返事を考える側' },
       pds: { name: 'Nagi PDS', role: 'Nagiアカウントのデータ置き場' },
+      frontend: { name: 'Nagi Frontend', role: '画面と共有画像を届ける側' },
       storage: { name: 'ストレージ', role: '画像やデータの保存先' },
     },
     auxiliaryTiles: {
@@ -257,6 +258,8 @@ export const ja: Dictionary = {
       'bsky-bot': 'Bluesky botたん',
       'nagi-bot': 'Nagi botたん',
       'nagi-pds': 'PDS',
+      'nagi-client': 'クライアント配信',
+      'nagi-og': '共有画像（OG）',
       'fedi-bot': 'Fediverse botたん',
       'misskey-stream': 'Misskeyサーバーとの接続',
       'search-gateway': '検索 gateway',
@@ -282,6 +285,8 @@ export const ja: Dictionary = {
         '割合は「元気」だった時間の割合です。botたんのサーバーで動いている仕組みを含むので、取得不可の時間は止まっていたものとして数えています。',
       staleIsUp:
         '割合は止まっていなかった時間の割合です。「ちょっと不調」（容量の警告）は止まったとは数えません。取得不可の時間も数えていません。',
+      probe:
+        '割合は止まっていなかった時間の割合です。毎分、外からNagiの画面と共有画像を開いて確かめています。画面が開けなかった時間は止まっていたものとして数えます。共有画像（OG）が止まっても、リンクのカードが既定の画像になるだけでNagiは使えるので、このカードでは「ちょっと不調」とし、止まったとは数えません（部品の行には止まっていたと記録します）。',
     },
     unmonitored: 'この部分はまだ記録していません（監視の準備中）。',
     diskUsage: '使用率 {percent}%',
