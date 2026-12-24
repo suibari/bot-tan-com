@@ -136,17 +136,23 @@ URL が上と違うときは、Cloudflare Pages の環境変数 `PUBLIC_HEALTH_H
 
 ### 自動デプロイ（Workers Builds）
 
-Worker は GitHub に接続してあり、`main` へのマージで自動デプロイされます（PR のブランチではデプロイせず、
-バージョンのアップロードだけ）。wrangler の設定はリポジトリ直下ではなく `worker/wrangler.jsonc` にあるので、
-ダッシュボード（Workers & Pages → bot-tan-status-worker → Settings → Build）は次のようにします。
-既定の `npx wrangler deploy` のままだと、直下の Astro サイトを Worker にしようとして失敗します。
+Worker は GitHub に接続してあり、**`main` へのマージ（push）のときだけ**自動でデプロイされます。
+PR のブランチ（本番以外のブランチ）のビルドは無効にしてあるので、PR に Workers Builds のチェックは付きません。
+Worker のビルドやデプロイの失敗はマージ後に初めて分かるので、Worker を変えた PR をマージしたら、
+ダッシュボード（Workers & Pages → bot-tan-status-worker → Deployments / Builds）でビルドが成功したことと、
+`/history` が期待どおりに返ることを確かめてください。PR の段階では `npm run worker:test` /
+`npm run worker:typecheck` と `npm run worker:deploy -- --dry-run`（アップロードせずにビルドだけ確かめる）で確認します。
+
+wrangler の設定はリポジトリ直下ではなく `worker/wrangler.jsonc` にあるので、ダッシュボードの設定
+（Settings → Build）は次のとおりです。既定の `npx wrangler deploy` のままだと、直下の Astro サイトを
+Worker にしようとして失敗します。
 
 | 項目 | 値 |
 |---|---|
 | Root directory（ルートディレクトリ） | `/`（空欄。依存は直下の `package.json` から入る） |
 | Build command（ビルドコマンド） | 空欄（wrangler が deploy 時にまとめる） |
-| Deploy command（デプロイコマンド） | `npm run worker:deploy` |
-| Non-production branch deploy command（本番以外のブランチ） | `npm run worker:upload` |
+| Deploy command（デプロイコマンド） | `npx wrangler deploy -c worker/wrangler.jsonc` |
+| Builds for non-production branches（本番以外のブランチのビルド） | 無効 |
 | Production branch（本番ブランチ） | `main` |
 
 D1 のマイグレーションは自動では流れません。`worker/migrations/` を足したときは、マージ前に
