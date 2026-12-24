@@ -126,13 +126,31 @@ Cron Trigger を1枠使います（無料枠はアカウント全体で5枠）�
 npx wrangler d1 create bot-tan-status
 # 出てきた database_id を worker/wrangler.jsonc に書いてコミットする
 npx wrangler d1 migrations apply bot-tan-status --remote -c worker/wrangler.jsonc
-npx wrangler deploy -c worker/wrangler.jsonc
+npm run worker:deploy        # 2回目以降は Workers Builds が自動でデプロイする
 # 1〜2分待って、latest が入っていることを確かめる
 curl https://bot-tan-status-worker.404-not-found-address.workers.dev/history
 ```
 
 URL が上と違うときは、Cloudflare Pages の環境変数 `PUBLIC_HEALTH_HISTORY_API_URL` に
 `https://…/history` を設定して、サイトをビルドし直します。
+
+### 自動デプロイ（Workers Builds）
+
+Worker は GitHub に接続してあり、`main` へのマージで自動デプロイされます（PR のブランチではデプロイせず、
+バージョンのアップロードだけ）。wrangler の設定はリポジトリ直下ではなく `worker/wrangler.jsonc` にあるので、
+ダッシュボード（Workers & Pages → bot-tan-status-worker → Settings → Build）は次のようにします。
+既定の `npx wrangler deploy` のままだと、直下の Astro サイトを Worker にしようとして失敗します。
+
+| 項目 | 値 |
+|---|---|
+| Root directory（ルートディレクトリ） | `/`（空欄。依存は直下の `package.json` から入る） |
+| Build command（ビルドコマンド） | 空欄（wrangler が deploy 時にまとめる） |
+| Deploy command（デプロイコマンド） | `npm run worker:deploy` |
+| Non-production branch deploy command（本番以外のブランチ） | `npm run worker:upload` |
+| Production branch（本番ブランチ） | `main` |
+
+D1 のマイグレーションは自動では流れません。`worker/migrations/` を足したときは、マージ前に
+`npx wrangler d1 migrations apply bot-tan-status --remote -c worker/wrangler.jsonc` を手で流してください。
 
 ## デプロイ（Cloudflare Pages）
 
