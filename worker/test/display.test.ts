@@ -16,7 +16,8 @@ const searchTrouble: [string, Record<string, PartState>, PartState][] = [
 
 describe('サイトでの見せ方（記録側は変えない）', () => {
   it('独立したカードは補助を除く7枚で、検索は Nagi LLM、上流（Misskey側）は fedibot の中に入る', () => {
-    expect(DISPLAY_TILES).toEqual(['upstream', 'appviewIndexer', 'appviewApi', 'llm', 'pds', 'fedi', 'storage']);
+    // fedibot は Nagi LLM の真下（Nagi PDS より前）。
+    expect(DISPLAY_TILES).toEqual(['upstream', 'appviewIndexer', 'appviewApi', 'llm', 'fedi', 'pds', 'storage']);
     expect(auxiliaryTilesOf('llm')).toEqual(['search']);
     expect(auxiliaryTilesOf('fedi')).toEqual(['fediUpstream']);
     for (const id of DISPLAY_TILES) if (id !== 'llm' && id !== 'fedi') expect(auxiliaryTilesOf(id)).toEqual([]);
@@ -38,7 +39,8 @@ describe('サイトでの見せ方（記録側は変えない）', () => {
   it('カードのあるタイルの不調は、これまでどおり要約に出る', () => {
     for (const id of DISPLAY_TILES) {
       const part = PARTS.find((entry) => entry.tile === id && entry.status === 'live');
-      if (!part) continue; // 監視の準備中（fedi）は下の fedibot の describe で見る
+      expect(part, id).toBeDefined();
+      if (!part) continue;
 
       expect(summaryState(tileStates(partsWith({ [part.id]: 'stale' }))), id).toBe('stale');
       expect(summaryState(tileStates(partsWith({ [part.id]: 'down', 'search-budget': 'stale' }))), id).toBe('down');
@@ -94,19 +96,19 @@ describe('検索の記録は独立したまま', () => {
 describe('fedibot（Misskey）タイル', () => {
   const fediParts = PARTS.filter((part) => part.tile === 'fedi' || part.tile === 'fediUpstream');
 
-  it('自前（fedi-bot）と上流（misskey-stream）を別タイルに分け、どちらも監視の準備中', () => {
+  it('自前（fedi-bot）と上流（misskey-stream）を別タイルに分け、どちらも監視中（live）', () => {
     expect(fediParts.map((part) => [part.id, part.tile, part.status])).toEqual([
-      ['fedi-bot', 'fedi', 'proposed'],
-      ['misskey-stream', 'fediUpstream', 'proposed'],
+      ['fedi-bot', 'fedi', 'live'],
+      ['misskey-stream', 'fediUpstream', 'live'],
     ]);
     // fedi-bot は Pi で動くので取得不可を停止に数える。Misskey サーバーは外部なので数えない。
     expect(fediParts.map((part) => part.unreachableIsDown)).toEqual([true, false]);
   });
 
-  it('部品がまだ /health に無いあいだは不明のままで、要約を悪くしない', () => {
+  it('どちらも ok なら fedibot・上流とも ok で、要約も ok', () => {
     const tiles = tileStates(partsWith());
-    expect(tiles.fedi).toBe('unknown');
-    expect(tiles.fediUpstream).toBe('unknown');
+    expect(tiles.fedi).toBe('ok');
+    expect(tiles.fediUpstream).toBe('ok');
     expect(summaryState(tiles)).toBe('ok');
   });
 
@@ -140,7 +142,7 @@ describe('fedibot（Misskey）タイル', () => {
     ]);
   });
 
-  it('監視前は履歴 API に fedi の部品を出さず、記録が付き始めたら出す', () => {
+  it('履歴 API は fedi / fediUpstream の部品を最初から出す（記録の無い期間は「—%」）', () => {
     const nowMinute = Math.floor(Date.parse('2026-12-21T00:00:00Z') / 60000);
     const build = (parts: Record<string, PartState>) => {
       const samples = Array.from({ length: 5 }, (_, i) => ({ minute: nowMinute - 4 + i, fetched: true, parts, diskPercent: 40 }));
@@ -152,10 +154,14 @@ describe('fedibot（Misskey）タイル', () => {
         incidents: [],
       });
     };
-    const before = build(partsWith());
-    expect(before.tiles.find((tile) => tile.id === 'fedi')).toMatchObject({ parts: [], uptime90: { percent: null } });
+    // Worker 更新前の記録（fedi の部品が無い）だけなら、部品は出るが割合は null。
+    const { 'fedi-bot': _bot, 'misskey-stream': _stream, ...withoutFedi } = partsWith();
+    const before = build(withoutFedi);
+    const fediBefore = before.tiles.find((tile) => tile.id === 'fedi')!;
+    expect(fediBefore.parts.map((part) => part.id)).toEqual(['fedi-bot']);
+    expect(fediBefore.uptime90.percent).toBeNull();
 
-    const after = build(partsWith({ 'fedi-bot': 'ok', 'misskey-stream': 'ok' }));
+    const after = build(partsWith());
     const fedi = after.tiles.find((tile) => tile.id === 'fedi')!;
     expect(fedi.parts.map((part) => part.id)).toEqual(['fedi-bot']);
     expect(fedi.uptime90.percent).toBe(100);
