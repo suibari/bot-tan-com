@@ -233,7 +233,6 @@ export const en: Dictionary = {
       appviewApi: { name: 'Nagi AppView API', role: 'Serves the data the app shows' },
       llm: { name: 'Nagi LLM', role: 'Thinks up Bot-tan’s replies' },
       pds: { name: 'Nagi PDS', role: 'Where Nagi accounts keep their data' },
-      fedi: { name: 'fedibot (Misskey)', role: 'Bot-tan replying and reacting on Misskey' },
       storage: { name: 'Storage', role: 'Where images and data are kept' },
     },
     auxiliaryTiles: {
@@ -243,7 +242,7 @@ export const en: Dictionary = {
       },
       fediUpstream: {
         name: 'Upstream (Misskey side)',
-        note: 'How the Misskey server fedibot connects to is doing. Trouble on the server side is not fedibot itself breaking, so it does not count towards the state or percentage of fedibot.',
+        note: 'How the Misskey server Bot-tan on the Fediverse connects to is doing. Trouble on the server side is not Bot-tan herself breaking, so it does not count towards the state or percentage of Nagi LLM.',
       },
     },
     parts: {
@@ -261,7 +260,7 @@ export const en: Dictionary = {
       'bsky-bot': 'Bot-tan on Bluesky',
       'nagi-bot': 'Bot-tan on Nagi',
       'nagi-pds': 'PDS',
-      'fedi-bot': 'Bot-tan on Misskey',
+      'fedi-bot': 'Bot-tan on the Fediverse',
       'misskey-stream': 'Connection to the Misskey server',
       'search-gateway': 'Search gateway',
       'search-budget': 'Search free quota',
@@ -307,6 +306,7 @@ export const en: Dictionary = {
         unreachable: ' could not be checked',
       },
       fetchSubject: 'Status recording',
+      retiredSubjects: { fedi: 'fedibot (Misskey)' },
       line: '{subject}{kind} {range} ({duration}) · {status}',
       ongoing: 'ongoing',
       resolved: 'resolved',

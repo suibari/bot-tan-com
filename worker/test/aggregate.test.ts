@@ -149,9 +149,11 @@ describe('取得不可の扱い', () => {
     const classes = classifySample({ fetched: false, parts: {} });
     expect(Object.values(classes.tiles).every((cls) => cls === 'unreachable')).toBe(true);
     expect(classes.parts['bsky-bot']).toBe('unreachable');
-    // fedibot（Misskey）も live なので、取得不可に数える。
-    expect(classes.tiles.fedi).toBe('unreachable');
+    // Fediverse botたん（Nagi LLM の部品）と上流（Misskey側）も live なので、取得不可に数える。
+    expect(classes.tiles.llm).toBe('unreachable');
     expect(classes.tiles.fediUpstream).toBe('unreachable');
+    // 記録しなくなった fedi タイルには、もう何も数えない。
+    expect(Object.keys(classes.tiles)).not.toContain('fedi');
     expect(classes.parts['fedi-bot']).toBe('unreachable');
     expect(classes.parts['misskey-stream']).toBe('unreachable');
   });

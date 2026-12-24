@@ -233,7 +233,6 @@ export const sv: Dictionary = {
       appviewApi: { name: 'Nagi AppView API', role: 'Skickar data till appen' },
       llm: { name: 'Nagi LLM', role: 'Tänker ut Bot-tans svar' },
       pds: { name: 'Nagi PDS', role: 'Där Nagi-konton förvarar sin data' },
-      fedi: { name: 'fedibot (Misskey)', role: 'Bot-tan som svarar och reagerar på Misskey' },
       storage: { name: 'Lagring', role: 'Där bilder och data sparas' },
     },
     auxiliaryTiles: {
@@ -243,7 +242,7 @@ export const sv: Dictionary = {
       },
       fediUpstream: {
         name: 'Uppströms (Misskey-sidan)',
-        note: 'Hur Misskey-servern som fedibot ansluter till mår. Problem på serversidan är inte att fedibot själv har gått sönder, så de räknas inte in i läget eller procenten för fedibot.',
+        note: 'Hur Misskey-servern som Bot-tan på Fediverse ansluter till mår. Problem på serversidan är inte att Bot-tan själv har gått sönder, så de räknas inte in i läget eller procenten för Nagi LLM.',
       },
     },
     parts: {
@@ -261,7 +260,7 @@ export const sv: Dictionary = {
       'bsky-bot': 'Bot-tan på Bluesky',
       'nagi-bot': 'Bot-tan på Nagi',
       'nagi-pds': 'PDS',
-      'fedi-bot': 'Bot-tan på Misskey',
+      'fedi-bot': 'Bot-tan på Fediverse',
       'misskey-stream': 'Anslutning till Misskey-servern',
       'search-gateway': 'Sök-gateway',
       'search-budget': 'Gratis sökkvot',
@@ -307,6 +306,7 @@ export const sv: Dictionary = {
         unreachable: ' kunde inte kontrolleras',
       },
       fetchSubject: 'Statusregistreringen',
+      retiredSubjects: { fedi: 'fedibot (Misskey)' },
       line: '{subject}{kind} {range} ({duration}) · {status}',
       ongoing: 'pågår',
       resolved: 'åtgärdat',
