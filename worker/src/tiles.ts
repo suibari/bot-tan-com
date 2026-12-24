@@ -18,6 +18,7 @@ export const STATUS_TILES = [
   'appviewApi',
   'llm',
   'pds',
+  'frontend',
   'search',
   'fediUpstream',
   'storage',
@@ -52,6 +53,17 @@ export interface PartConfig {
   staleIsUp: boolean;
   /** /health にまだ現れない部品（bot-tan-core 側の追加待ち、または旧構成）。 */
   status: 'live' | 'legacy' | 'proposed';
+  /**
+   * 状態の出どころ。省略時は 'health'（bot-tan-core の /health の parts[]）。
+   * 'probe' は Worker 自身が毎分 URL を外から確認する部品（probes.ts）。/health が取れない分も
+   * 確認できるので、取得不可（unreachable）にはならない。WebSocket のリアルタイム表示にも出ない。
+   */
+  source?: 'health' | 'probe';
+  /**
+   * タイルの状態に入れるときの上限。'stale' なら、この部品が down でもタイルは「ちょっと不調」まで。
+   * 部品そのものの状態・割合・バーは down のまま記録する。
+   */
+  tileCap?: 'stale';
 }
 
 /** 表示順もこの並び。 */
@@ -96,6 +108,14 @@ export const PARTS = [
   { id: 'search-gateway', tile: 'search', unreachableIsDown: false, staleIsUp: false, status: 'live' },
   { id: 'search-budget', tile: 'search', unreachableIsDown: false, staleIsUp: true, status: 'live' },
 
+  // Nagi Frontend: 利用者に画面と共有画像を届ける側（bot-tan-com #18）。/health ではなく Worker が外から確認する。
+  // クライアント配信: https://nagi.suibari.com/ の到達確認。配信先（いまは Vercel、将来 Workers）に依存しない
+  // 外形監視なので、開けなければ停止（down）。Nagi が開けないので重く扱う。
+  { id: 'nagi-client', tile: 'frontend', unreachableIsDown: false, staleIsUp: false, status: 'live', source: 'probe' },
+  // 共有画像（OG）: https://nagi-og.suibari.com/healthz。止まっても共有カードが既定画像になるだけなので、
+  // 部品としては down と記録するが、タイル（と上部の要約）には「ちょっと不調」までしか出さない。
+  { id: 'nagi-og', tile: 'frontend', unreachableIsDown: false, staleIsUp: false, status: 'live', source: 'probe', tileCap: 'stale' },
+
   // ストレージ: Pi のディスク使用率。stale は「容量が減ってきた」警告で、停止ではない。
   { id: 'disk', tile: 'storage', unreachableIsDown: false, staleIsUp: true, status: 'live' },
 ] as const satisfies readonly PartConfig[];
@@ -110,6 +130,23 @@ export function partConfig(id: string): PartConfig | undefined {
 
 export function partsOfTile(tile: StatusTileId): PartConfig[] {
   return (PARTS as readonly PartConfig[]).filter((part) => part.tile === tile);
+}
+
+export function isProbePart(part: PartConfig): boolean {
+  return part.source === 'probe';
+}
+
+/**
+ * 部品がすべて Worker の外形監視（probe）のタイル。/health が取れなくても状態が分かる。
+ * サイトの現在表示も、このタイルだけは WebSocket ではなく Worker の最新記録から出す。
+ */
+export const PROBE_TILES: readonly StatusTileId[] = STATUS_TILES.filter((tile) => {
+  const parts = partsOfTile(tile);
+  return parts.length > 0 && parts.every(isProbePart);
+});
+
+export function isProbeTile(tile: StatusTileId): boolean {
+  return PROBE_TILES.includes(tile);
 }
 
 export interface TileRule {
@@ -131,6 +168,9 @@ export const TILE_RULES: Record<StatusTileId, TileRule> = {
   appviewApi: { unreachableAsDown: true, staleIsUp: false },
   llm: { unreachableAsDown: true, staleIsUp: false },
   pds: { unreachableAsDown: true, staleIsUp: false },
+  // nagi-client は ok / down しか返さないので、タイルの stale は共有画像（OG）由来だけ。
+  // OG の不調は Nagi 自体の停止ではないので、割合では正常側に数える。
+  frontend: { unreachableAsDown: false, staleIsUp: true },
   fediUpstream: { unreachableAsDown: false, staleIsUp: false },
   search: { unreachableAsDown: false, staleIsUp: true },
   storage: { unreachableAsDown: false, staleIsUp: true },
@@ -163,12 +203,16 @@ export function aggregateTileState(states: readonly PartState[]): PartState {
   return 'unknown';
 }
 
+function capState(state: PartState | undefined, part: PartConfig): PartState | undefined {
+  return part.tileCap === 'stale' && state === 'down' ? 'stale' : state;
+}
+
 /** 部品 ID → 状態 の表から、記録上の全タイル（STATUS_TILES）の状態を作る。 */
 export function tileStates(parts: Readonly<Record<string, PartState>>): Record<StatusTileId, PartState> {
   const result = {} as Record<StatusTileId, PartState>;
   for (const tile of STATUS_TILES) {
     const states = partsOfTile(tile)
-      .map((part) => parts[part.id])
+      .map((part) => capState(parts[part.id], part))
       .filter((state): state is PartState => state !== undefined);
     result[tile] = aggregateTileState(states);
   }

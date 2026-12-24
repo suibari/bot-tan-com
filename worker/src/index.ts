@@ -1,8 +1,8 @@
 /**
  * bot-tan.com ステータス履歴 Worker（issue #9）。
  *
- * - scheduled（毎分）: https://bot-tan.suibari.com/health を取得して D1 に1分1行で記録し、
- *   日別・時間別の集計と障害（incidents）を更新する。
+ * - scheduled（毎分）: https://bot-tan.suibari.com/health を取得し、Nagi Frontend の URL
+ *   （probes.ts）を外から確認して D1 に1分1行で記録し、日別・時間別の集計と障害（incidents）を更新する。
  * - fetch: GET /history で集計テーブルから履歴を返す。CORS は ALLOWED_ORIGINS のオリジンだけ。
  *   Cache API で60秒キャッシュする（workers.dev では効かないことがある。効かなくても1回約130行の読み取り）。
  */
@@ -16,7 +16,8 @@ import {
   type Sample,
 } from './aggregate';
 import { buildHistory, HISTORY_DAYS, HISTORY_HOURS, type IncidentRow } from './history';
-import { fetchSample, planMinute, sampleRow } from './recorder';
+import { runProbes } from './probes';
+import { fetchSample, planMinute, sampleRow, withProbes } from './recorder';
 import { isPartState, type PartState } from './tiles';
 
 export interface Env {
@@ -35,10 +36,13 @@ const INCIDENT_LIMIT = 10;
 
 export async function recordMinute(env: Env, nowMs: number): Promise<void> {
   const minute = unixMinute(nowMs);
-  const sample = await fetchSample(env.HEALTH_URL, minute, {
-    fetch: (url, init) => fetch(url, init),
-    wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-  });
+  const deps = {
+    fetch: (url: string, init?: RequestInit) => fetch(url, init),
+    wait: (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
+  };
+  // /health と外形監視（Nagi Frontend）は互いに待たずに並べて走らせる。
+  const [health, probes] = await Promise.all([fetchSample(env.HEALTH_URL, minute, deps), runProbes(deps)]);
+  const sample = withProbes(health, probes);
 
   const day = jstDayKey(minute);
   const hour = unixHour(minute);

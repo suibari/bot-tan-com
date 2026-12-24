@@ -13,6 +13,8 @@
     "astro": "astro",
     "worker:test": "vitest run --root worker",
     "worker:typecheck": "tsc -p worker/tsconfig.json",
+    "worker:deploy": "wrangler deploy -c worker/wrangler.jsonc",
+    "worker:upload": "wrangler versions upload -c worker/wrangler.jsonc",
     "worker:dev": "wrangler dev -c worker/wrangler.jsonc --test-scheduled",
     "worker:migrate:local": "wrangler d1 migrations apply bot-tan-status --local -c worker/wrangler.jsonc",
     "worker:seed:local": "node worker/scripts/seed-local.mjs"

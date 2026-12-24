@@ -147,7 +147,10 @@ describe('割合の分母', () => {
 describe('取得不可の扱い', () => {
   it('取得不可は監視中の全タイル・部品を unreachable にし、down とは塗らない', () => {
     const classes = classifySample({ fetched: false, parts: {} });
-    expect(Object.values(classes.tiles).every((cls) => cls === 'unreachable')).toBe(true);
+    // Nagi Frontend は Worker が外から確認するので、/health の取得不可とは無関係（ここでは結果が無いので不明）。
+    const { frontend, ...healthTiles } = classes.tiles;
+    expect(frontend).toBe('unknown');
+    expect(Object.values(healthTiles).every((cls) => cls === 'unreachable')).toBe(true);
     expect(classes.parts['bsky-bot']).toBe('unreachable');
     // Fediverse botたん（Nagi LLM の部品）と上流（Misskey側）も live なので、取得不可に数える。
     expect(classes.tiles.llm).toBe('unreachable');

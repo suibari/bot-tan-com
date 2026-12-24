@@ -105,6 +105,8 @@ describe('部品 → タイル対応', () => {
       appviewApi: 'stale',
       llm: 'ok',
       pds: 'ok',
+      // Nagi Frontend は /health ではなく Worker の外形監視なので、/health だけでは不明。
+      frontend: 'unknown',
       search: 'ok',
       // この fixture は fedi の部品が /health に出る前（2026-12-21）の形なので、上流（Misskey側）は不明。
       fediUpstream: 'unknown',

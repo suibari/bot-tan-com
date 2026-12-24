@@ -6,9 +6,11 @@ import {
   RETIRED_TILES,
   STATUS_TILES,
   TILE_RULES,
+  isProbeTile,
   partConfig,
   partRule,
   tileStates,
+  type PartConfig,
   type PartState,
   type RetiredTileId,
   type StatusTileId,
@@ -100,8 +102,15 @@ export function classifySample(sample: Pick<Sample, 'fetched' | 'parts'>): Minut
   const parts: Record<string, MinuteClass> = {};
   if (!sample.fetched) {
     // live の部品が1つも無いタイルは「監視していない」ので、取得不可にもしない。
-    for (const tile of STATUS_TILES) tiles[tile] = MONITORED_TILES.has(tile) ? 'unreachable' : 'unknown';
-    for (const part of PARTS) if (part.status === 'live') parts[part.id] = 'unreachable';
+    // 外形監視（probe）の部品とタイルは /health に頼らないので、取れた状態をそのまま数える。
+    const states = tileStates(sample.parts);
+    for (const tile of STATUS_TILES) {
+      tiles[tile] = isProbeTile(tile) ? classOf(states[tile]) : MONITORED_TILES.has(tile) ? 'unreachable' : 'unknown';
+    }
+    for (const part of PARTS as readonly PartConfig[]) {
+      if (part.source === 'probe') parts[part.id] = classOf(sample.parts[part.id]);
+      else if (part.status === 'live') parts[part.id] = 'unreachable';
+    }
     return { tiles, parts };
   }
   const states = tileStates(sample.parts);
@@ -262,13 +271,18 @@ function worseKind(a: IncidentKind, b: IncidentKind): IncidentKind {
 /**
  * 1分の記録から、障害判定のための観測を作る。
  * - 取得不可は fetch だけを悪くし、タイルは観測なし（全タイルの障害にはしない）。
+ *   ただし外形監視（probe）のタイルは /health と無関係に観測する。
  * - 取得できたときは fetch を正常に戻し、各タイルは down / stale を悪い状態とする。
  */
 export function observe(sample: Pick<Sample, 'fetched' | 'parts'>): Partial<Record<IncidentSubject, Observation>> {
-  if (!sample.fetched) return { fetch: { bad: 'unreachable', parts: [] } };
-  const obs: Partial<Record<IncidentSubject, Observation>> = { fetch: { bad: null, parts: [] } };
+  const obs: Partial<Record<IncidentSubject, Observation>> = {
+    fetch: sample.fetched ? { bad: null, parts: [] } : { bad: 'unreachable', parts: [] },
+  };
   const tiles = tileStates(sample.parts);
   for (const tile of STATUS_TILES) {
+    // /health が取れない分も、外形監視のタイルは観測できている。状態が分からない分は観測なし。
+    if (!sample.fetched && !isProbeTile(tile)) continue;
+    if (isProbeTile(tile) && tiles[tile] === 'unknown') continue;
     const state = tiles[tile];
     const bad = state === 'down' || state === 'stale' ? state : null;
     const parts = bad

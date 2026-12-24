@@ -22,7 +22,7 @@ import {
   type Sample,
   type Uptime,
 } from './aggregate';
-import { PARTS, STATUS_TILES, TILE_RULES, tileStates, type PartConfig, type PartState, type StatusTileId } from './tiles';
+import { PARTS, STATUS_TILES, TILE_RULES, isProbeTile, tileStates, type PartConfig, type PartState, type StatusTileId } from './tiles';
 
 export const HISTORY_DAYS = 90;
 export const SHORT_DAYS = 30;
@@ -170,9 +170,7 @@ export function buildHistory(input: {
       ? {
           at: new Date(latest.minute * MINUTE_MS).toISOString(),
           fetched: latest.fetched,
-          tiles: latest.fetched
-            ? tileStates(latest.parts)
-            : (Object.fromEntries(STATUS_TILES.map((id) => [id, 'unknown'])) as Record<StatusTileId, PartState>),
+          tiles: latestTiles(latest),
           parts: latest.parts,
           diskPercent: latest.diskPercent,
         }
@@ -180,6 +178,15 @@ export function buildHistory(input: {
     tiles,
     incidents,
   };
+}
+
+/** 最新1分のタイル状態。/health が取れなかった分は、外形監視のタイルだけ状態が分かる。 */
+function latestTiles(latest: Sample): Record<StatusTileId, PartState> {
+  const states = tileStates(latest.parts);
+  if (latest.fetched) return states;
+  return Object.fromEntries(
+    STATUS_TILES.map((id) => [id, isProbeTile(id) ? states[id] : 'unknown']),
+  ) as Record<StatusTileId, PartState>;
 }
 
 /** テストや seed 用: サンプル列からバケツを作る（本番は cron が1分ずつ足す）。 */
